@@ -838,3 +838,22 @@ input, select, textarea, .fi { max-width: 100%; }
   /* Asegurar que ningún elemento absoluto se salga */
   .scr { overflow-x: hidden; }
 }
+
+/* ═══ V3: SEGMENTED CONTROLS, CHIPS, SWATCHES & DASHBOARD CHART ═══ */
+.seg-ctrl{display:flex;gap:6px;background:var(--bg3);padding:4px;border-radius:var(--rs);border:1px solid var(--border);margin-top:4px}
+.seg-btn{flex:1;padding:8px 10px;border:none;border-radius:6px;background:transparent;color:var(--text2);font-family:var(--font);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;text-align:center}
+.seg-btn.on{background:var(--blue);color:#fff;box-shadow:0 2px 6px rgba(79,142,247,.3)}
+.chip-row{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:4px;gap:6px}
+.chip-row::-webkit-scrollbar{display:none}
+.color-swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.c-swatch{width:28px;height:28px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform .15s,border-color .15s}
+.c-swatch:hover{transform:scale(1.1)}
+.c-swatch.on{border-color:#fff;box-shadow:0 0 0 2px var(--blue);transform:scale(1.12)}
+.dash-chart-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
+.dash-bar-track{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--bg4);margin:8px 0 10px}
+.dash-bar-seg{height:100%;transition:width .4s ease}
+.dash-chart-leg{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:11px;color:var(--text2)}
+.dash-leg-item{display:flex;align-items:center;gap:5px}
+.dash-leg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.ch-edit{font-size:13px;color:var(--text3);cursor:pointer;padding:0 5px;flex-shrink:0;transition:color .15s}
+.ch-edit:hover{color:var(--blue)}

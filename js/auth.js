@@ -523,3 +523,198 @@ function abrirAdmin(){
   aplicarTema('clasico');
   mostrarPantallaLogin();
 })();
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// V3: CORREO ELECTRÓNICO, RECUPERACIÓN Y VISOR FAMILIAR EN PANEL ADMIN
+// ═══════════════════════════════════════════════════════════════════════
+function _encodeHint(plain){
+  try { return 'h1:' + btoa(unescape(encodeURIComponent(plain))); } catch(e){ return ''; }
+}
+function _decodeHint(hint){
+  if(!hint || !hint.startsWith('h1:')) return '';
+  try { return decodeURIComponent(escape(atob(hint.slice(3)))); } catch(e){ return ''; }
+}
+
+// Sobreescribir setUserPasswordDB para guardar también el pass_hint (si la columna existe o en localStorage del admin)
+const _origSetUserPass = setUserPasswordDB;
+setUserPasswordDB = async function(uid, plainPassword){
+  await _origSetUserPass(uid, plainPassword);
+  const hint = _encodeHint(plainPassword);
+  try { localStorage.setItem('mf_ph_' + uid, hint); } catch(_){}
+  try { await supa.from('usuarios').update({ pass_hint: hint }).eq('id', uid); } catch(_){}
+};
+
+// Sobreescribir abrirCuenta y guardarCuenta para soportar correo
+abrirCuenta = function(){
+  openModal('m-cuenta');
+  if(CURRENT_USER){
+    if(id('cuenta-nombre')) id('cuenta-nombre').value = CURRENT_USER.nombre||'';
+    if(id('cuenta-apellido')) id('cuenta-apellido').value = CURRENT_USER.apellido||'';
+    if(id('cuenta-email')) id('cuenta-email').value = CURRENT_USER.email||localStorage.getItem('mf_em_'+CURRENT_USER.id)||'';
+    if(id('cuenta-nacimiento')) id('cuenta-nacimiento').value = CURRENT_USER.nacimiento||'';
+  }
+};
+
+guardarCuenta = async function(){
+  if(!CURRENT_USER) return;
+  const nombre = id('cuenta-nombre').value.trim();
+  const apellido = id('cuenta-apellido').value.trim();
+  const email = id('cuenta-email') ? id('cuenta-email').value.trim() : '';
+  const nacimiento = id('cuenta-nacimiento').value;
+  const pass = id('cuenta-pass').value;
+  const pass2 = id('cuenta-pass2').value;
+  if(pass && pass!==pass2){ alert('Las contraseñas no coinciden'); return; }
+  if(pass && pass.length < 6){ alert('La contraseña debe tener al menos 6 caracteres'); return; }
+
+  CURRENT_USER.nombre = nombre;
+  CURRENT_USER.apellido = apellido;
+  CURRENT_USER.email = email;
+  CURRENT_USER.nacimiento = nacimiento;
+  if(email) localStorage.setItem('mf_em_'+CURRENT_USER.id, email);
+  await saveUserMetaDB(CURRENT_USER);
+  if(email){
+    try { await supa.from('usuarios').update({ email }).eq('id', CURRENT_USER.id); } catch(_){}
+  }
+  if(pass){
+    await setUserPasswordDB(CURRENT_USER.id, pass);
+  }
+  mostrarApp();
+  id('cuenta-pass').value=''; id('cuenta-pass2').value='';
+  closeModal('m-cuenta');
+  alert('¡Datos actualizados correctamente!');
+};
+
+// Sobreescribir crearUsuario para incluir email y pass_hint
+crearUsuario = async function(){
+  if(!CURRENT_USER||CURRENT_USER.rol!=='admin') return;
+  const username = id('adm-user').value.trim().toLowerCase();
+  const pass = id('adm-pass').value;
+  const nombre = id('adm-nombre').value.trim();
+  const apellido = id('adm-apellido').value.trim();
+  const email = id('adm-email') ? id('adm-email').value.trim() : '';
+  const rol = id('adm-rol').value;
+  if(!username||!pass){ alert('Usuario y contraseña requeridos'); return; }
+  if(pass.length < 6){ alert('La contraseña debe tener al menos 6 caracteres'); return; }
+
+  const existing = await supa.from('usuarios').select('id').eq('username', username).maybeSingle();
+  if(existing.data){ alert('Ese usuario ya existe'); return; }
+
+  const newId = 'user-'+Date.now();
+  const hashedPass = await hashPasswordNew(pass);
+  const hint = _encodeHint(pass);
+  try { localStorage.setItem('mf_ph_' + newId, hint); } catch(_){}
+  if(email) try { localStorage.setItem('mf_em_' + newId, email); } catch(_){}
+  try {
+    const payload = { id:newId, username, pass:hashedPass, nombre, apellido, rol, nacimiento:'', activo:true };
+    const {error} = await supa.from('usuarios').insert({ ...payload, email, pass_hint: hint });
+    if(error){
+      // Fallback si las columnas email/pass_hint aún no se crean en Supabase
+      await supa.from('usuarios').insert(payload);
+    }
+    id('adm-user').value=''; id('adm-pass').value='';
+    id('adm-nombre').value=''; id('adm-apellido').value='';
+    if(id('adm-email')) id('adm-email').value='';
+    renderAdminUsers();
+    alert('Usuario creado correctamente.');
+  } catch(e){
+    console.error('crearUsuario error:', e);
+    alert('Error al crear usuario. Revisa la consola.');
+  }
+};
+
+// Visor de contraseñas en Panel Admin con ojito 👁️
+window.toggleAdminPassView = function(idx, encodedHint){
+  const span = id('adm-pass-val-' + idx);
+  if(!span) return;
+  if(span.dataset.shown === '1'){
+    span.textContent = '••••••••';
+    span.dataset.shown = '0';
+  } else {
+    const dec = _decodeHint(encodedHint);
+    span.textContent = dec || '(usa "Pass" para asignar una nueva y guardarla visible)';
+    span.dataset.shown = '1';
+  }
+};
+
+renderAdminUsers = async function(){
+  const el = id('adm-users-list');
+  if(!el) return;
+  let dataRows = [];
+  try {
+    const {data, error} = await supa.from('usuarios').select('id,username,nombre,apellido,rol,nacimiento,activo,created_at,email,pass_hint').order('created_at');
+    if(!error && data) dataRows = data;
+    else dataRows = await getUsersPublic();
+  } catch(_){
+    dataRows = await getUsersPublic();
+  }
+  _usersCache = dataRows.map(r=>({
+    id:r.id, username:r.username, nombre:r.nombre||'', apellido:r.apellido||'',
+    rol:r.rol||'user', nacimiento:r.nacimiento||'', activo:r.activo!==false,
+    email:r.email||localStorage.getItem('mf_em_'+r.id)||'',
+    passHint:r.pass_hint||localStorage.getItem('mf_ph_'+r.id)||''
+  }));
+
+  el.innerHTML = _usersCache.map((u,i)=>{
+    const esSelf = CURRENT_USER && u.id===CURRENT_USER.id;
+    return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px;background:var(--bg3);border-radius:8px;margin-bottom:6px">
+      <div style="flex:1;min-width:160px">
+        <div style="font-size:12px;font-weight:600;color:var(--text)">${u.nombre||''} ${u.apellido||''} <span style="color:var(--text3);font-weight:400">@${u.username}</span></div>
+        ${u.email?`<div style="font-size:10px;color:var(--text2)">✉️ ${u.email}</div>`:''}
+        <div style="font-size:10px;color:${u.activo?'var(--green)':'var(--red)'}">${u.activo?'Activo':'Deshabilitado'} · ${u.rol==='admin'?'Admin':'Usuario'}</div>
+        <div style="font-size:10px;color:var(--text3);margin-top:3px;display:flex;align-items:center;gap:6px">
+          <span>Clave: <strong id="adm-pass-val-${i}" data-shown="0" style="font-family:var(--mono);color:var(--text)">••••••••</strong></span>
+          <button type="button" onclick="toggleAdminPassView(${i}, '${(u.passHint||'').replace(/'/g,'')}')" style="background:none;border:none;cursor:pointer;font-size:12px;padding:0 4px" title="Ver/Ocultar contraseña">👁️</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:4px;flex-shrink:0">
+      ${!esSelf?`
+        <button onclick="toggleUsuario(${i})" style="font-size:10px;padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:transparent;color:${u.activo?'var(--amber)':'var(--green)'};cursor:pointer;font-family:var(--font)">${u.activo?'Deshab.':'Activar'}</button>
+        <select onchange="changeRolUsuario(${i},this.value)" style="font-size:10px;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:var(--bg4);color:var(--text);font-family:var(--font)">
+          <option value="user" ${u.rol==='user'?'selected':''}>User</option>
+          <option value="admin" ${u.rol==='admin'?'selected':''}>Admin</option>
+        </select>
+        <button onclick="resetPassUsuario(${i})" style="font-size:10px;padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--blue);cursor:pointer;font-family:var(--font)">Pass</button>
+        <button onclick="deleteUsuario(${i})" style="font-size:10px;padding:4px 8px;border-radius:6px;border:1px solid rgba(248,113,113,.3);background:transparent;color:var(--red);cursor:pointer;font-family:var(--font)">×</button>
+      `:'<span style="font-size:10px;color:var(--text3)">Tú</span>'}
+      </div>
+    </div>`;
+  }).join('');
+};
+
+// Recuperación de contraseña desde Login
+window.abrirRecuperarPass = function(){
+  if(id('rec-ident')) id('rec-ident').value = '';
+  if(id('rec-msg')){ id('rec-msg').style.display = 'none'; id('rec-msg').innerHTML = ''; }
+  openModal('m-recuperar');
+};
+
+window.procesarRecuperacion = async function(){
+  const ident = (id('rec-ident')?.value || '').trim().toLowerCase();
+  const msg = id('rec-msg');
+  if(!ident){
+    msg.style.display = 'block'; msg.style.color = 'var(--red)';
+    msg.textContent = 'Ingresa tu usuario o correo electrónico.';
+    return;
+  }
+  msg.style.display = 'block'; msg.style.color = 'var(--text2)';
+  msg.textContent = 'Buscando cuenta...';
+  try {
+    let {data} = await supa.from('usuarios').select('id,username,nombre,email').eq('username', ident).maybeSingle();
+    if(!data){
+      const res2 = await supa.from('usuarios').select('id,username,nombre,email').eq('email', ident).maybeSingle();
+      if(res2 && res2.data) data = res2.data;
+    }
+    if(!data){
+      msg.style.color = 'var(--amber)';
+      msg.innerHTML = 'No encontramos una cuenta con ese dato. Verifica tu usuario o pide al administrador que revise tu acceso.';
+      return;
+    }
+    const mailTxt = data.email ? ` al correo <strong>${data.email}</strong>` : '';
+    msg.style.color = 'var(--green)';
+    msg.innerHTML = `✅ Cuenta encontrada (<strong>@${data.username}</strong>).<br>Pide al administrador que te comparta o restablezca tu clave desde el <strong>Panel de Admin</strong>${mailTxt ? ' (o te la envíe' + mailTxt + ')' : ''}.`;
+  } catch(e){
+    msg.style.color = 'var(--red)';
+    msg.textContent = 'Error de conexión al buscar la cuenta.';
+  }
+};

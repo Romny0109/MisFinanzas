@@ -7436,3 +7436,372 @@ window.actualizarRangoMov = function(){
   infoBox.style.display = '';
   infoBox.innerHTML = `📅 Entra en el corte <strong>${ciclo.cicloLabel}</strong> · Fecha límite de pago: <strong>${ciclo.limite.toLocaleDateString('es-MX',{day:'numeric',month:'long'})}</strong>`;
 };
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// V3: BORRADO REAL EN CASCADA (TDC/COMPRAS/MSI), FORMULARIOS ESTÁNDAR,
+//     USD DUAL (CAMBIO / TC), GRÁFICA DASHBOARD Y REINICIO DE HISTORIAL
+// ═══════════════════════════════════════════════════════════════════════
+
+// 1. Helpers para Segmented Controls y Swatches de color
+window.setSeg = function(inputId, val){
+  const inp = id(inputId);
+  if(inp) inp.value = val;
+  const seg = id(inputId + '-seg');
+  if(seg){
+    seg.querySelectorAll('.seg-btn').forEach(b => {
+      b.classList.toggle('on', b.dataset.val === val);
+    });
+  }
+};
+
+window.setTarColor = function(col, el){
+  if(id('tar-col')) id('tar-col').value = col;
+  const wrap = id('tar-col-swatches');
+  if(wrap) wrap.querySelectorAll('.c-swatch').forEach(s => s.classList.remove('on'));
+  if(el) el.classList.add('on');
+};
+
+// 2. Corrección de BORRADO REAL para TDC (cascada completa), Compras TDC y MSI
+window.delTar = async function(i, ev){
+  if(ev) ev.stopPropagation();
+  const tar = S.tarjetas[i];
+  if(!tar) return;
+  const nombre = tar.nombre;
+  const nMovs = S.movimientos.filter(m => m.tarjeta === nombre).length;
+  const nMsis = S.msis.filter(m => m.tarjeta === nombre).length;
+  if(!confirm(`¿Eliminar la tarjeta "${nombre}"?
+
+Esto eliminará permanentemente:
+• La tarjeta "${nombre}"
+• ${nMovs} compra(s) asociada(s)
+• ${nMsis} MSI asociado(s)
+
+Esta acción no se puede deshacer.`)) return;
+
+  try {
+    await supa.from('movimientos').delete().eq('user_id', UID).eq('tarjeta', nombre);
+    await supa.from('msis').delete().eq('user_id', UID).eq('tarjeta', nombre);
+    if(tar.id) await supa.from('tarjetas').delete().eq('id', tar.id);
+    else await supa.from('tarjetas').delete().eq('user_id', UID).eq('nombre', nombre);
+  } catch(e){ console.warn('delTar DB error:', e); }
+
+  S.movimientos = S.movimientos.filter(m => m.tarjeta !== nombre);
+  S.msis = S.msis.filter(m => m.tarjeta !== nombre);
+  S.tarjetas.splice(i, 1);
+
+  if(typeof tdcFiltro !== 'undefined' && tdcFiltro === nombre) tdcFiltro = 'todas';
+  if(typeof msiFiltro !== 'undefined' && msiFiltro === nombre) msiFiltro = 'todas';
+  if(typeof tdcEdoTarjeta !== 'undefined' && tdcEdoTarjeta === nombre) tdcEdoTarjeta = null;
+
+  save();
+  window.renderAll();
+};
+
+window.delMov = async function(i, ev){
+  if(ev) ev.stopPropagation();
+  const mov = S.movimientos[i];
+  if(!mov) return;
+  if(!confirm(`¿Eliminar la compra "${mov.concepto}" (${mxn(mov.monto)})?`)) return;
+  if(mov.id){
+    try { await supa.from('movimientos').delete().eq('id', mov.id); } catch(e){ console.warn(e); }
+  }
+  S.movimientos.splice(i, 1);
+  save();
+  window.renderAll();
+};
+window.borrarMov = window.delMov;
+
+window.confirmarDelMsi = async function(i, ev){
+  if(ev) ev.stopPropagation();
+  const item = S.msis[i];
+  if(!item) return;
+  if(!confirm(`¿Eliminar el MSI "${item.concepto}" (${mxn(item.monto)})?`)) return;
+  if(item.id){
+    try { await supa.from('msis').delete().eq('id', item.id); } catch(e){ console.warn(e); }
+  }
+  S.msis.splice(i, 1);
+  save();
+  window.renderAll();
+};
+window.delMsi = window.confirmarDelMsi;
+window.borrarMsi = window.confirmarDelMsi;
+
+// Sobreescribir abrirAgregarMov y abrirAgregarMsi para inicializar segmented controls
+const _v2AbrirMov = window.abrirAgregarMov;
+window.abrirAgregarMov = function(){
+  _v2AbrirMov();
+  setTimeout(() => {
+    if(id('m-mov-title')) id('m-mov-title').textContent = '🛒 Nueva compra TDC';
+    if(id('mov-btn-save')) id('mov-btn-save').textContent = 'Guardar compra';
+    setSeg('mov-inc', 'SI');
+    if(id('mov-f') && !id('mov-f').value) id('mov-f').value = todayStr();
+  }, 60);
+};
+
+const _v2AbrirMsi = window.abrirAgregarMsi;
+window.abrirAgregarMsi = function(){
+  _v2AbrirMsi();
+  setTimeout(() => {
+    if(id('m-msi-title')) id('m-msi-title').textContent = '💳 Nuevo MSI';
+    if(id('msi-btn-save')) id('msi-btn-save').textContent = 'Guardar MSI';
+    setSeg('msi-inc', 'SI');
+  }, 60);
+};
+
+// Re-parchear renderTDC para que el botón × eliminar de cada tarjeta use onclick="delTar(i, event)"
+// y cada compra / MSI dentro del Estado de Cuenta tenga su botón × individual
+const _v2RenderTDC = window.renderTDC;
+window.renderTDC = function(){
+  _v2RenderTDC();
+  // Corregir botones de eliminar en tarjetas TDC (evitar propagación del clic)
+  const cardsEl = id('tdc-cards-list');
+  if(cardsEl){
+    cardsEl.querySelectorAll('[data-action="del-tar"]').forEach(btn => {
+      const idx = parseInt(btn.dataset.idx);
+      btn.removeAttribute('data-action');
+      btn.onclick = function(e){ delTar(idx, e); };
+    });
+  }
+  // Agregar botones × individuales en la lista del Estado de Cuenta
+  const tarSel = S.tarjetas.find(t => t.nombre === tdcEdoTarjeta);
+  if(tarSel && id('tdc-edo-lista')){
+    const ciclo = obtenerCicloConOffset(tarSel, tdcCorteOffset);
+    const iniStr = _isoStr(ciclo.corteIni), finStr = _isoStr(ciclo.corteFin);
+    const movsDelCorte = S.movimientos.filter(m => m.tarjeta === tarSel.nombre && itemVisibleEnPeriodo(m) && m.fecha >= iniStr && m.fecha <= finStr);
+    const msisDelCorte = S.msis.filter(m => m.tarjeta === tarSel.nombre && itemVisibleEnPeriodo(m) && estadoMsiEnPeriodo(m, tarSel).estado === 'activo');
+    let html = '';
+    if(movsDelCorte.length){
+      html += `<div class="sec-l">Compras de este corte (${movsDelCorte.length})</div>`;
+      html += movsDelCorte.map(m => {
+        const idx = S.movimientos.indexOf(m);
+        return `<div class="row">
+          <div class="row-l">${m.concepto} <span style="font-size:10px;color:var(--text3)">${m.fecha} · ${m.incluir==='SI'?'Mío':'Otro'}</span></div>
+          <div class="row-a">${mxn(m.monto)}</div>
+          <span class="ch-del" onclick="delMov(${idx}, event)" title="Eliminar compra">×</span>
+        </div>`;
+      }).join('');
+    }
+    if(msisDelCorte.length){
+      html += `<div class="sec-l">MSI activos en la tarjeta (${msisDelCorte.length})</div>`;
+      html += msisDelCorte.map(m => {
+        const idx = S.msis.indexOf(m);
+        return `<div class="row">
+          <div class="row-l">${m.concepto} <span style="font-size:10px;color:var(--text3)">${m.plazo} meses · ${m.incluir==='SI'?'Mío':'Otro'}</span></div>
+          <div class="row-a" style="color:var(--purple)">${mxn((m.monto||0)/(m.plazo||1))}/mes</div>
+          <span class="ch-del" onclick="confirmarDelMsi(${idx}, event)" title="Eliminar MSI">×</span>
+        </div>`;
+      }).join('');
+    }
+    if(!html) html = `<div class="empty"><div class="empty-icon">—</div>Sin cargos registrados en este corte</div>`;
+    id('tdc-edo-lista').innerHTML = html;
+  }
+};
+
+// 3. Divisas: calcular automáticamente en cuánto te cambiaron el dólar al editar MXN recibidos
+actualizarPreviewCambio = function(){
+  const usd = parseFloat(id('cb-usd')?.value)||0;
+  const mxnRec = parseFloat(id('cb-mxn')?.value)||0;
+  const tc = TC_USD_MXN || 0;
+  const preview = id('cb-preview');
+  const realBox = id('cb-tc-real-box');
+
+  if(usd > 0 && tc > 0 && preview){
+    preview.style.display = '';
+    id('cb-tc-mercado').textContent = `$${tc.toFixed(4)} MXN/USD`;
+    id('cb-aprox').textContent = divisasFmtMXN(usd * tc);
+  } else if(preview){
+    preview.style.display = 'none';
+  }
+
+  if(usd > 0 && mxnRec > 0 && realBox){
+    const tcReal = mxnRec / usd;
+    let difTxt = '';
+    if(tc > 0){
+      const difMxn = mxnRec - (usd * tc);
+      const color = difMxn >= 0 ? 'var(--green)' : 'var(--red)';
+      difTxt = `<div style="margin-top:2px;color:${color}">Diferencia vs mercado: <strong>${difMxn>=0?'+':''}$${difMxn.toFixed(2)} MXN</strong></div>`;
+    }
+    realBox.style.display = '';
+    realBox.innerHTML = `💱 Te lo cambiaron a: <strong style="color:var(--green);font-family:var(--mono)">$${tcReal.toFixed(4)} MXN/USD</strong>${difTxt}`;
+  } else if(realBox){
+    realBox.style.display = 'none';
+  }
+};
+
+// 4. Otros Gastos (Efectivo): modo dual USD (poner cambio recibido OR poner tipo de cambio)
+window.setOtrosUsdModo = function(modo){
+  setSeg('otros-usd-modo', modo);
+  if(id('otros-usd-cambio-row')) id('otros-usd-cambio-row').style.display = modo === 'cambio' ? '' : 'none';
+  if(id('otros-usd-tc-row')) id('otros-usd-tc-row').style.display = modo === 'tc' ? '' : 'none';
+  actualizarPreviewOtrosUsd();
+};
+
+actualizarPreviewOtrosUsd = function(){
+  const m = parseFloat(id('otros-m')?.value)||0;
+  const usd = parseFloat(id('otros-usd-pago')?.value)||0;
+  const modo = id('otros-usd-modo')?.value || 'cambio';
+  const prev = id('otros-usd-preview');
+  const totalEl = id('otros-usd-total');
+  const tcEl = id('otros-usd-tc');
+  const calcCambioEl = id('otros-usd-calc-cambio');
+  const merEl = id('otros-usd-mercado-info');
+
+  if(!m || !usd || usd <= 0){ if(prev) prev.style.display = 'none'; return; }
+
+  let cambio = 0, totalMxn = 0, tcAplicado = 0;
+  if(modo === 'tc'){
+    tcAplicado = parseFloat(id('otros-usd-tc-inp')?.value)||0;
+    if(tcAplicado <= 0){ if(prev) prev.style.display = 'none'; return; }
+    totalMxn = usd * tcAplicado;
+    cambio = Math.max(0, totalMxn - m);
+    if(id('otros-usd-cambio')) id('otros-usd-cambio').value = cambio.toFixed(2);
+    if(calcCambioEl) calcCambioEl.textContent = `💰 Cambio calculado a tu favor: MXN $${cambio.toFixed(2)}`;
+  } else {
+    cambio = parseFloat(id('otros-usd-cambio')?.value)||0;
+    totalMxn = m + cambio;
+    tcAplicado = totalMxn / usd;
+    if(calcCambioEl) calcCambioEl.textContent = '';
+  }
+
+  if(prev) prev.style.display = '';
+  if(totalEl) totalEl.textContent = `MXN $${totalMxn.toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+  if(tcEl) tcEl.textContent = `$${tcAplicado.toFixed(4)} MXN/USD`;
+
+  if(merEl){
+    const tcMercado = (typeof TC_USD_MXN !== 'undefined' && TC_USD_MXN) ? TC_USD_MXN : 0;
+    if(tcMercado){
+      const dif = (tcAplicado - tcMercado);
+      const color = dif >= 0 ? 'var(--green)' : 'var(--red)';
+      merEl.innerHTML = `Mercado: <strong>$${tcMercado.toFixed(4)}</strong> · Dif: <strong style="color:${color}">${dif>=0?'+':''}$${dif.toFixed(4)}</strong>`;
+    } else { merEl.innerHTML = ''; }
+  }
+};
+
+// 5. Gráfica visual apilada en el Dashboard (Principal)
+function renderDashboardChart(){
+  const card = id('dash-chart-card');
+  const track = id('dash-bar-track');
+  const leg = id('dash-chart-leg');
+  const pctLbl = id('dash-chart-pct');
+  if(!card || !track || !leg) return;
+
+  const snap = getSnapshotActual();
+  const perc = snap ? (snap.totalPerc||0) : calcTotalPerc();
+  if(perc <= 0){ card.style.display = 'none'; return; }
+
+  const svc = snap ? (snap.totalSvc||0) : calcTotalSvc();
+  const tdc = snap ? (snap.totalMov||0) : calcTotalMov();
+  const msi = snap ? (snap.totalMsi||0) : calcTotalMsi();
+  const deu = snap ? (snap.totalDeu||0) : calcTotalDeu();
+  const otr = snap ? (snap.totalOtros||0) : calcTotalOtros();
+  const aho = snap ? (snap.ahorro||0) : (S.ahoMonto||0);
+  const disp = Math.max(0, perc - (svc+tdc+msi+deu+otr+aho));
+
+  const items = [
+    { lbl:'Servicios', val:svc, col:'var(--teal)' },
+    { lbl:'Compras TDC', val:tdc, col:'var(--blue)' },
+    { lbl:'MSI', val:msi, col:'var(--purple)' },
+    { lbl:'Deudas', val:deu, col:'var(--amber)' },
+    { lbl:'Otros', val:otr, col:'var(--red)' },
+    { lbl:'Ahorro', val:aho, col:'var(--green)' },
+    { lbl:'Libre', val:disp, col:'rgba(255,255,255,.18)' }
+  ].filter(x => x.val > 0);
+
+  const totalBase = Math.max(perc, svc+tdc+msi+deu+otr+aho);
+  card.style.display = 'block';
+  const pctUsado = Math.min(100, Math.round(((svc+tdc+msi+deu+otr+aho)/perc)*100));
+  if(pctLbl){
+    pctLbl.textContent = `${pctUsado}% asignado`;
+    pctLbl.style.color = pctUsado > 95 ? 'var(--red)' : 'var(--green)';
+  }
+
+  track.innerHTML = items.map(it => {
+    const w = (it.val / totalBase * 100).toFixed(2);
+    return `<div class="dash-bar-seg" style="width:${w}%;background:${it.col}" title="${it.lbl}: ${mxn(it.val)}"></div>`;
+  }).join('');
+
+  leg.innerHTML = items.map(it => {
+    const p = Math.round(it.val / totalBase * 100);
+    return `<div class="dash-leg-item"><span class="dash-leg-dot" style="background:${it.col}"></span><span>${it.lbl} <strong>${p}%</strong></span></div>`;
+  }).join('');
+}
+
+const _v2RenderPrincipal = renderPrincipal;
+renderPrincipal = function(){
+  _v2RenderPrincipal();
+  renderDashboardChart();
+};
+
+// 6. Limpiar periodos en $0, Reiniciar historial desde HOY y Exportar respaldo JSON
+window.limpiarPeriodosEnCero = async function(){
+  const vacios = (S.historial || []).filter(h => (h.totalPerc||0) === 0 && (h.totalDedu||0) === 0);
+  if(!vacios.length){
+    alert('No tienes periodos guardados en $0.');
+    return;
+  }
+  if(!confirm(`Se encontraron ${vacios.length} periodo(s) pasado(s) en $0.
+
+¿Deseas eliminarlos de tu historial?`)) return;
+  try {
+    for(const h of vacios){
+      await supa.from('historial').delete().eq('user_id', UID).eq('periodo', h.periodo);
+    }
+    S.historial = S.historial.filter(h => !((h.totalPerc||0) === 0 && (h.totalDedu||0) === 0));
+    if(S.historial.length > 0){
+      const fechas = S.historial.map(h => h.ini ? new Date(h.ini) : null).filter(Boolean);
+      if(fechas.length) S.fechaInicioUso = _isoStr(new Date(Math.min(...fechas.map(d => d.getTime()))));
+    } else {
+      S.fechaInicioUso = todayStr();
+    }
+    PERIODOS = calcPeriodosDesdeHoy();
+    S.periodoIdx = calcPeriodoActualIdx();
+    await saveConfigDB();
+    save();
+    closeModal('m-cfg');
+    window.renderAll();
+    alert(`✅ Se eliminaron ${vacios.length} periodo(s) en $0.`);
+  } catch(e){
+    console.error(e);
+    alert('Error al limpiar periodos.');
+  }
+};
+
+window.reiniciarHistorialDesdeHoy = async function(){
+  if(!confirm('¿Empezar tu historial desde HOY?
+
+• Se borrarán TODOS los periodos pasados guardados.
+• Tus tarjetas, servicios, MSI, deudas y configuración actual se conservarán intactos.
+• Tu periodo actual será oficialmente tu Periodo 1.')) return;
+  try {
+    await supa.from('historial').delete().eq('user_id', UID);
+    S.historial = [];
+    S.fechaInicioUso = todayStr();
+    PERIODOS = calcPeriodosDesdeHoy();
+    S.periodoIdx = calcPeriodoActualIdx();
+    await saveConfigDB();
+    save();
+    closeModal('m-cfg');
+    window.renderAll();
+    alert('✅ ¡Listo! Tu historial ahora inicia desde hoy.');
+  } catch(e){
+    console.error(e);
+    alert('Error al reiniciar el historial.');
+  }
+};
+
+window.exportarRespaldoJSON = function(){
+  const backup = {
+    exportadoEl: new Date().toISOString(),
+    usuario: CURRENT_USER ? CURRENT_USER.username : UID,
+    datos: S,
+    divisas: typeof DIVISAS_MOVS !== 'undefined' ? DIVISAS_MOVS : []
+  };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `MisFinanzas-respaldo-${todayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+};

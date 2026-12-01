@@ -116,7 +116,7 @@
           <span id="notif-badge" style="display:none;position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;font-size:9px;font-weight:700;min-width:16px;height:16px;border-radius:8px;padding:0 4px;align-items:center;justify-content:center;font-family:var(--font)">0</span>
         </button>
         <div style="position:relative">
-          <button id="profile-btn" onclick="toggleProfileMenu()" style="display:flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);cursor:pointer;font-family:var(--font)">
+          <button id="profile-btn" onclick="toggleProfileMenu(event)" style="display:flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);cursor:pointer;font-family:var(--font)">
             <span id="profile-name-hdr">Usuario</span>
             <span style="font-size:9px;color:var(--text3)">▼</span>
           </button>
@@ -659,6 +659,9 @@
     </div>
   </div>
 </div>
+
+</div><!-- end .desktop-wrapper -->
+</div><!-- end #app-wrapper -->
 
 <!-- ══ MODALES ══ -->
 
@@ -1335,9 +1338,6 @@
   </div>
 </div>
 
-</div><!-- end .main-content -->
-</div><!-- end .desktop-wrapper -->
-</div><!-- end #app-wrapper -->
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/main.js"></script>

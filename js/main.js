@@ -7801,3 +7801,38 @@ window.exportarRespaldoJSON = function(){
   a.click();
   URL.revokeObjectURL(url);
 };
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// V3.1: BLOQUEO DE SCROLL EN FONDO AL ABRIR MODALES (FIX MÓVIL)
+// ═══════════════════════════════════════════════════════════════════════
+function _syncBodyModalLock(){
+  const anyOpen = document.querySelectorAll('.overlay.open').length > 0;
+  document.body.classList.toggle('modal-open', anyOpen);
+}
+
+const _v3OpenModal = openModal;
+openModal = function(mid){
+  // Cerrar menús de perfil si estaban abiertos
+  const pm = id('profile-menu'); if(pm) pm.style.display = 'none';
+  const spm = id('sb-profile-menu'); if(spm) spm.style.display = 'none';
+  _v3OpenModal(mid);
+  _syncBodyModalLock();
+};
+window.openModal = openModal;
+
+const _v3CloseModal = window.closeModal;
+window.closeModal = function(mid){
+  _v3CloseModal(mid);
+  _syncBodyModalLock();
+};
+closeModal = window.closeModal;
+
+document.addEventListener('click', function(e){
+  if(e.target && e.target.classList && e.target.classList.contains('overlay') && e.target.classList.contains('open')){
+    if(e.target.getAttribute('data-blocked') !== '1'){
+      e.target.classList.remove('open');
+      _syncBodyModalLock();
+    }
+  }
+});

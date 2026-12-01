@@ -322,6 +322,17 @@ function mostrarApp(){
   }
 }
 
+function toggleProfileMenu(e){
+  if(e) e.stopPropagation();
+  const hdrMenu = id('profile-menu');
+  if(hdrMenu){
+    hdrMenu.style.display = (hdrMenu.style.display==='none'||!hdrMenu.style.display)?'block':'none';
+  }
+  const sbMenu = id('sb-profile-menu');
+  if(sbMenu) sbMenu.style.display='none';
+}
+window.toggleProfileMenu = toggleProfileMenu;
+
 function toggleSbProfileMenu(e){
   if(e) e.stopPropagation();
   const sbMenu = id('sb-profile-menu');

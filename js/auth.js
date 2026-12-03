@@ -314,7 +314,9 @@ function mostrarApp(){
         </button>
         <div id="sb-profile-menu" style="display:none;position:absolute;bottom:60px;left:8px;right:8px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.3);overflow:hidden;z-index:100">
           <button onclick="abrirCuenta()" class="pm-item">Administrar cuenta</button>
+          <button onclick="abrirConfig()" class="pm-item">Configuración</button>
           ${CURRENT_USER.rol==='admin'?'<button onclick="abrirAdmin()" class="pm-item" style="color:var(--amber)">Panel de admin</button>':''}
+          <div style="border-top:1px solid var(--border);margin:4px 0"></div>
           <button onclick="cerrarSesion()" class="pm-item" style="color:var(--red)">Cerrar sesión</button>
         </div>
       </div>

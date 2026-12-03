@@ -323,32 +323,41 @@ function mostrarApp(){
 }
 
 function toggleProfileMenu(e){
-  if(e) e.stopPropagation();
-  const hdrMenu = id('profile-menu');
+  if(e){ e.stopPropagation(); }
+  const hdrMenu = document.getElementById('profile-menu');
   if(hdrMenu){
-    hdrMenu.style.display = (hdrMenu.style.display==='none'||!hdrMenu.style.display)?'block':'none';
+    const isOpen = hdrMenu.classList.contains('open') || hdrMenu.style.display === 'block';
+    hdrMenu.classList.toggle('open', !isOpen);
+    hdrMenu.style.display = !isOpen ? 'block' : 'none';
   }
-  const sbMenu = id('sb-profile-menu');
-  if(sbMenu) sbMenu.style.display='none';
+  const sbMenu = document.getElementById('sb-profile-menu');
+  if(sbMenu){ sbMenu.classList.remove('open'); sbMenu.style.display='none'; }
 }
 window.toggleProfileMenu = toggleProfileMenu;
 
 function toggleSbProfileMenu(e){
-  if(e) e.stopPropagation();
-  const sbMenu = id('sb-profile-menu');
+  if(e){ e.stopPropagation(); }
+  const sbMenu = document.getElementById('sb-profile-menu');
   if(sbMenu){
-    sbMenu.style.display = (sbMenu.style.display==='none'||!sbMenu.style.display)?'block':'none';
+    const isOpen = sbMenu.classList.contains('open') || sbMenu.style.display === 'block';
+    sbMenu.classList.toggle('open', !isOpen);
+    sbMenu.style.display = !isOpen ? 'block' : 'none';
   }
-  const hdrMenu = id('profile-menu');
-  if(hdrMenu) hdrMenu.style.display='none';
+  const hdrMenu = document.getElementById('profile-menu');
+  if(hdrMenu){ hdrMenu.classList.remove('open'); hdrMenu.style.display='none'; }
 }
+window.toggleSbProfileMenu = toggleSbProfileMenu;
+
 document.addEventListener('click', e=>{
   ['profile-menu','sb-profile-menu'].forEach(mid=>{
-    const menu = id(mid);
+    const menu = document.getElementById(mid);
     if(!menu) return;
-    const triggers = [id('profile-btn'), document.querySelector('[onclick*="toggleSbProfileMenu"]')];
+    const triggers = [document.getElementById('profile-btn'), document.querySelector('[onclick*="toggleSbProfileMenu"]')];
     const inside = triggers.some(t=>t&&t.contains(e.target)) || menu.contains(e.target);
-    if(!inside) menu.style.display='none';
+    if(!inside){
+      menu.classList.remove('open');
+      menu.style.display='none';
+    }
   });
 });
 

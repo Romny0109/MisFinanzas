@@ -864,3 +864,9 @@ body.modal-open{overflow:hidden!important;touch-action:none!important}
 .overlay.open{pointer-events:auto!important}
 .overlay .modal{overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;position:relative;z-index:1501}
 #profile-menu{z-index:500!important}
+
+/* ═══ V3.2: GARANTIZAR MENÚ PERFIL VISIBLE EN MÓVIL ═══ */
+.hdr{overflow:visible!important;z-index:200!important}
+#profile-menu{z-index:999!important}
+#profile-menu.open{display:block!important}
+#sb-profile-menu.open{display:block!important}

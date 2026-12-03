@@ -2073,21 +2073,31 @@ function calcSvcEnPeriodo(s){
   fAgre.setHours(0,0,0,0);
 
   function getNextPayDate(from, offset){
-    // Fecha candidata: mismo mes de 'from', día = diaPago (ajustado al max del mes)
+    // Si el servicio tiene fecha de próximo pago (bimestral, trimestral, semestral, anual),
+    // anclar exactamente a esa fecha y avanzar de cadaMeses en cadaMeses.
+    if(s.proxPago && cadaMeses > 1){
+      const baseP = new Date(s.proxPago+'T12:00:00');
+      baseP.setHours(0,0,0,0);
+      const bY = baseP.getFullYear(), bM = baseP.getMonth(), bD = baseP.getDate();
+      const targetM = bM + offset * cadaMeses;
+      const maxTarget = new Date(bY, targetM+1, 0).getDate();
+      const d = new Date(bY, targetM, Math.min(bD, maxTarget));
+      d.setHours(0,0,0,0);
+      return d;
+    }
+    // Mensual: mismo mes de 'from', día = diaPago (ajustado al max del mes)
     const y = from.getFullYear(), m = from.getMonth();
     const maxMesActual = new Date(y, m+1, 0).getDate();
     const diaActual = Math.min(diaPago, maxMesActual);
     let d = new Date(y, m, diaActual);
     d.setHours(0,0,0,0);
     if(d < from){
-      // Mover al siguiente mes (con ajuste al max del mes siguiente)
       const maxSig = new Date(y, m+2, 0).getDate();
       const diaSig = Math.min(diaPago, maxSig);
       d = new Date(y, m+1, diaSig);
       d.setHours(0,0,0,0);
     }
     if(offset > 0){
-      // Avanzar N ciclos, recalculando el max del mes destino cada vez
       const dY = d.getFullYear(), dM = d.getMonth();
       const targetM = dM + offset * cadaMeses;
       const maxTarget = new Date(dY, targetM+1, 0).getDate();
@@ -7836,3 +7846,25 @@ document.addEventListener('click', function(e){
     }
   }
 });
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// V3.5: BORRADO REAL DE SERVICIOS (FIX BOTÓN ×)
+// ═══════════════════════════════════════════════════════════════════════
+window.borrarSvc = async function(i, ev){
+  if(ev) ev.stopPropagation();
+  const item = S.servicios[i];
+  if(!item) return;
+  if(!confirm(`¿Eliminar el servicio "${item.concepto}" (${mxn(item.monto)})?`)) return;
+  try {
+    if(item.id){
+      await supa.from('servicios').delete().eq('id', item.id);
+    } else {
+      await supa.from('servicios').delete().eq('user_id', UID).eq('concepto', item.concepto);
+    }
+  } catch(e){ console.warn('borrarSvc DB error:', e); }
+  S.servicios.splice(i, 1);
+  save();
+  window.renderAll();
+};
+window.delSvc = window.borrarSvc;

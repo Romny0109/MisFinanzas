@@ -858,11 +858,12 @@ input, select, textarea, .fi { max-width: 100%; }
 .ch-edit{font-size:13px;color:var(--text3);cursor:pointer;padding:0 5px;flex-shrink:0;transition:color .15s}
 .ch-edit:hover{color:var(--blue)}
 
-/* ═══ V3.1: FIX MODALES Y MENÚ PERFIL EN MÓVIL / RESPONSIVE ═══ */
+/* ═══ V3.1/V3.3: FIX MODALES Y MENÚ PERFIL EN MÓVIL / RESPONSIVE ═══ */
 body.modal-open{overflow:hidden!important;touch-action:none!important}
-.overlay{z-index:1500!important;overscroll-behavior:contain;touch-action:none}
+.overlay{z-index:1500!important;overscroll-behavior:contain;touch-action:none;pointer-events:none!important}
+.overlay:not(.open) *{pointer-events:none!important}
 .overlay.open{pointer-events:auto!important}
-.overlay .modal{overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;position:relative;z-index:1501}
+.overlay.open .modal{overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto!important;position:relative;z-index:1501}
 #profile-menu{z-index:500!important}
 
 /* ═══ V3.2: GARANTIZAR MENÚ PERFIL VISIBLE EN MÓVIL ═══ */

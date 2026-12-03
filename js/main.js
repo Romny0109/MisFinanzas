@@ -1399,6 +1399,11 @@ function calcMsiEnPeriodo(m, tar){
   const dayBeforeCorte = new Date(cicloActivoDesdeAgre.corteIni);
   dayBeforeCorte.setDate(dayBeforeCorte.getDate()-1);
   let cicloActual = cicloActualTarjeta(tar, dayBeforeCorte);
+  // Si la fecha límite del ciclo anterior ya venció antes de fAgre,
+  // anclar al ciclo activo vigente para no cobrar un pago vencido ni brincar plazos.
+  if(cicloActual.limite < fAgre){
+    cicloActual = cicloActivoDesdeAgre;
+  }
 
   // desdeConteo: para el primer plazo "contabilizado" (cuando se agregó el MSI),
   // contar desde fAgre. Para plazos siguientes, será reemplazado por el día siguiente

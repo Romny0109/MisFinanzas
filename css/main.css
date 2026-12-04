@@ -871,3 +871,304 @@ body.modal-open{overflow:hidden!important;touch-action:none!important}
 #profile-menu{z-index:999!important}
 #profile-menu.open{display:block!important}
 #sb-profile-menu.open{display:block!important}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   MIS FINANZAS V4 — PC-NATIVE PROPORTIONS, MOBILE BOTTOM NAV, RETRO 8-BIT,
+   CUSTOM TDC COLORS & APARTADOS DE AHORRO
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── ICONOS MONOCROMÁTICOS ── */
+.nav-ico{width:16px;height:16px;flex-shrink:0;opacity:.85}
+.sb-tab.on .nav-ico{opacity:1;color:var(--blue)}
+.sb-notif-btn{
+  position:relative;display:flex;align-items:center;gap:8px;width:100%;
+  padding:8px 10px;margin-bottom:10px;border-radius:8px;
+  border:1px solid var(--border);background:var(--bg3);color:var(--text);
+  cursor:pointer;font-size:13px;font-weight:600;font-family:var(--font);
+  transition:background .15s,border-color .15s;
+}
+.sb-notif-btn:hover{background:var(--bg4);border-color:var(--border2)}
+
+/* ── SIDEBAR TDC PLEGABLE ── */
+.sb-tab-row{display:flex;align-items:center;gap:2px}
+.sb-chev-btn{
+  width:28px;height:28px;border:none;background:transparent;color:var(--sb-text);
+  border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:transform .2s,background .15s,color .15s;flex-shrink:0;
+}
+.sb-chev-btn:hover{background:var(--sb-hover);color:var(--text)}
+.sb-chev-btn.collapsed svg{transform:rotate(-90deg)}
+.sb-sub-group{
+  margin-left:14px;padding-left:8px;border-left:1px solid var(--border);
+  margin-top:2px;margin-bottom:4px;display:flex;flex-direction:column;gap:2px;
+}
+.sb-sub-group.collapsed{display:none}
+.sb-sub-tab{font-size:12.5px!important;padding:6px 10px!important}
+
+/* ── 4 TARJETAS DE RESUMEN EN PRINCIPAL ── */
+.mets.mets-v4{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.mets.mets-v4 .met{padding:12px 14px;border-radius:10px;min-width:0}
+.mets.mets-v4 .met-l{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);margin-bottom:4px}
+.mets.mets-v4 .met-v{font-size:18px;font-weight:800;font-family:var(--mono);line-height:1.2;word-break:break-word}
+.mets.mets-v4 .met-sub{font-size:10.5px;color:var(--text3);margin-top:4px;font-family:var(--mono)}
+
+/* ── NUEVOS COLORES TDC + PALETA PERSONALIZADA ── */
+.tdc-y{background:linear-gradient(135deg,#CA8A04,#FACC15);border:1px solid rgba(250,204,21,.45)}
+.tdc-o{background:linear-gradient(135deg,#C2410C,#F97316);border:1px solid rgba(249,115,22,.4)}
+.tdc-pk{background:linear-gradient(135deg,#9D174D,#EC4899);border:1px solid rgba(236,72,153,.4)}
+.tdc-k{background:linear-gradient(135deg,#09090B,#27272A);border:1px solid rgba(255,255,255,.16)}
+.tdc-y .tdc-name,.tdc-y .tdc-det,.tdc-y .tdc-tag,.tdc-y .tdc-blv,
+.tdc-card.light-text-dark .tdc-name,.tdc-card.light-text-dark .tdc-det,
+.tdc-card.light-text-dark .tdc-tag,.tdc-card.light-text-dark .tdc-blv{color:#0F172A!important}
+.tdc-y .tdc-bll,.tdc-card.light-text-dark .tdc-bll{color:rgba(15,23,42,.7)!important}
+.tdc-y .tdc-tag,.tdc-card.light-text-dark .tdc-tag{background:rgba(15,23,42,.12)!important;color:#0F172A!important}
+.custom-color-row{
+  display:flex;align-items:center;gap:10px;margin-top:10px;
+  padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;
+}
+.custom-color-row input[type="color"]{
+  width:34px;height:28px;border:none;border-radius:6px;background:transparent;cursor:pointer;padding:0;
+}
+
+/* ── BOTÓN EDITAR UNIVERSAL ── */
+.item-edit-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  background:transparent;border:1px solid var(--border);color:var(--text2);
+  border-radius:6px;padding:3px 7px;font-size:11px;font-weight:600;cursor:pointer;
+  font-family:var(--font);transition:all .15s;flex-shrink:0;
+}
+.item-edit-btn:hover{border-color:var(--blue);color:var(--blue);background:rgba(79,142,247,.1)}
+.tdc-card-actions{display:flex;gap:6px;margin-top:10px;align-items:center}
+.tdc-card-btn{
+  font-size:11px;font-weight:600;padding:4px 9px;border-radius:6px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.22);color:#fff;
+  font-family:var(--font);transition:background .15s;
+}
+.tdc-card-btn:hover{background:rgba(0,0,0,.38)}
+.tdc-card-btn.danger{border-color:rgba(248,113,113,.55);color:#FECACA}
+.tdc-y .tdc-card-btn,.tdc-w .tdc-card-btn,.tdc-card.light-text-dark .tdc-card-btn{
+  background:rgba(15,23,42,.1);border-color:rgba(15,23,42,.25);color:#0F172A!important;
+}
+.tdc-y .tdc-card-btn.danger,.tdc-w .tdc-card-btn.danger,.tdc-card.light-text-dark .tdc-card-btn.danger{
+  color:#B91C1C!important;border-color:rgba(185,28,28,.35);
+}
+
+/* ── AHORRO POR APARTADOS ── */
+.aho-summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.aho-sum-card{margin-bottom:0!important;padding:14px 16px!important}
+.aho-sum-val{font-size:22px;font-weight:800;font-family:var(--mono);margin:4px 0}
+.aho-sum-val.g{color:var(--green)}
+.aho-sum-val.b{color:var(--blue)}
+.aho-sum-sub{font-size:11px;color:var(--text3);line-height:1.35}
+.aho-apartados-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.aho-ap-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+  padding:14px 16px;display:flex;flex-direction:column;gap:10px;
+}
+.aho-ap-hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.aho-ap-name{font-size:15px;font-weight:700;color:var(--text)}
+.aho-ap-meta{font-size:11px;color:var(--text3);margin-top:2px}
+.aho-ap-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--bg3);border-radius:8px;padding:10px 12px}
+.aho-ap-num-l{font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--text3)}
+.aho-ap-num-v{font-size:15px;font-weight:700;font-family:var(--mono);margin-top:2px}
+.aho-ap-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+
+/* ── BARRA INFERIOR MÓVIL (Principal estático + Carrusel Iconos + Texto) ── */
+.mobile-bottom-nav{
+  display:flex;align-items:center;
+  position:fixed;bottom:0;left:0;right:0;z-index:300;
+  background:var(--bg2);border-top:1px solid var(--border);
+  padding:6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  box-shadow:0 -4px 18px rgba(0,0,0,.28);
+}
+.mbn-item{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  background:transparent;border:none;color:var(--text2);
+  font-family:var(--font);font-size:10px;font-weight:600;
+  padding:5px 10px;border-radius:8px;cursor:pointer;flex-shrink:0;min-width:58px;
+  transition:color .15s,background .15s;
+}
+.mbn-item .mbn-ico{width:19px;height:19px}
+.mbn-item.on{color:var(--blue);background:rgba(79,142,247,.12)}
+.mbn-home{min-width:64px}
+.mbn-divider{width:1px;height:30px;background:var(--border);margin:0 4px;flex-shrink:0}
+.mbn-scroll{
+  display:flex;align-items:center;gap:2px;overflow-x:auto;flex:1;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;
+}
+.mbn-scroll::-webkit-scrollbar{display:none}
+@media(max-width:1079px){
+  .scr{padding-bottom:92px!important}
+}
+html.force-mobile .mobile-bottom-nav{display:flex!important}
+html.force-mobile .scr{padding-bottom:92px!important}
+
+/* ── DESKTOP PC OVERHAUL (1080px+) — PROPORCIONES REALES DE SOFTWARE PC ── */
+@media(min-width:1080px){
+  .mobile-bottom-nav{display:none!important}
+  .sidebar{
+    width:232px!important;min-width:232px!important;
+    padding:18px 12px!important;
+  }
+  .sb-logo{font-size:19px!important;padding:0 8px!important;margin-bottom:2px!important}
+  .sb-date{font-size:11.5px!important;padding:0 8px!important;margin-bottom:14px!important}
+  .sb-sep{font-size:10px!important;padding:0 8px!important;margin:8px 0 4px!important}
+  .sb-group-title{font-size:10px!important;padding:10px 8px 4px!important}
+  .sb-tab{
+    font-size:13px!important;padding:7px 10px!important;
+    border-radius:7px!important;gap:9px!important;margin-bottom:2px!important;
+  }
+  .sb-alert{font-size:11.5px!important;padding:9px 10px!important;border-radius:8px!important}
+
+  .main-content{
+    padding:22px 28px 28px!important;gap:14px!important;
+    align-items:center;
+  }
+  .scr{width:100%;max-width:1160px;margin:0 auto;padding:0!important}
+
+  /* Topbar escritorio */
+  .desktop-topbar{padding:0 0 12px!important;margin-bottom:14px!important}
+  .dt-title{font-size:21px!important;font-weight:800!important}
+  .dt-topright{gap:8px!important}
+  .pnav{gap:6px!important}
+  .pnav-btn{width:30px!important;height:30px!important;font-size:15px!important;border-radius:7px!important}
+  .pnav-label{font-size:12.5px!important;padding:5px 12px!important;border-radius:7px!important}
+  .modo-pill{font-size:11.5px!important;padding:5px 11px!important;border-radius:20px!important}
+
+  /* Barra de sueldo compacta PC */
+  .card.sueldo-desktop-bar{padding:10px 16px!important;gap:16px!important;margin-bottom:14px!important;border-radius:10px!important}
+  .card.sueldo-desktop-bar .fl{font-size:10.5px!important}
+  .card.sueldo-desktop-bar .fi{width:140px!important;font-size:16px!important;padding:6px 10px!important}
+  .card.sueldo-desktop-bar .ibox,
+  .card.sueldo-desktop-bar .wbox,
+  .card.sueldo-desktop-bar .obox{font-size:12px!important;padding:6px 10px!important}
+  .card.sueldo-desktop-bar .tog-wrap-desktop span{font-size:12px!important}
+
+  /* Close banner compacto PC */
+  .period-close-banner{padding:10px 16px!important;margin-bottom:14px!important;border-radius:10px!important}
+  .period-close-title{font-size:13px!important}
+  .period-close-sub{font-size:12px!important}
+  .period-close-btns .btn{font-size:12px!important;padding:6px 12px!important;flex:0 0 auto!important}
+
+  /* Principal: 2 columnas + Disponible compacto */
+  .two-col{gap:14px!important;margin-bottom:14px!important}
+  .col-card{padding:16px 18px!important;border-radius:10px!important}
+  .col-hdr{font-size:11px!important;margin-bottom:10px!important}
+  .row{padding:8px 0!important}
+  .row-l,.row-lnk{font-size:13px!important}
+  .row-a{font-size:13.5px!important}
+  .tot-l{font-size:12.5px!important}
+  .tot-a{font-size:16px!important}
+
+  #disp-card{
+    min-height:0!important;padding:18px 22px!important;border-radius:10px!important;margin-top:0!important;
+  }
+  .disp-l{font-size:11px!important;margin-bottom:4px!important}
+  .disp-a{font-size:32px!important}
+  .disp-extra{display:flex!important;gap:24px!important}
+  .disp-extra-item .de-l{font-size:10.5px!important}
+  .disp-extra-item .de-v{font-size:13.5px!important}
+
+  /* 4 métricas en 1 sola fila limpia */
+  .mets.mets-v4{grid-template-columns:repeat(4,1fr)!important;gap:12px!important;margin-bottom:14px!important}
+  .mets.mets-v4 .met{padding:13px 16px!important}
+  .mets.mets-v4 .met-l{font-size:10.5px!important}
+  .mets.mets-v4 .met-v{font-size:19px!important}
+
+  /* Cards y textos generales PC (adiós vw gigantes) */
+  #scr-servicios .card, #scr-extras .card,
+  #scr-compras .card, #scr-tdc .card, #scr-msi .card,
+  #scr-deudas .card, #scr-otros .card, #scr-ahorro .card, #scr-divisas .card{
+    padding:16px 18px!important;border-radius:10px!important;margin-bottom:14px!important;
+  }
+  .card-hdr{font-size:11.5px!important;margin-bottom:12px!important}
+  .svc-name,.ext-name,.ch-name,.deu-name,.msi-name{font-size:13.5px!important}
+  .svc-sub,.ext-desc,.ch-sub,.deu-stat,.msi-sub{font-size:11.5px!important}
+  .svc-a,.ext-a,.ch-a{font-size:13.5px!important}
+  .add-btn,.clear-btn{font-size:12px!important;padding:5px 11px!important}
+  .fi{font-size:13px!important;padding:8px 11px!important}
+  .fl{font-size:10.5px!important}
+  .btn{font-size:12.5px!important;padding:7px 14px!important}
+  .btn-sm{font-size:11.5px!important;padding:5px 11px!important}
+  .badge{font-size:11px!important;padding:3px 9px!important}
+  .ibox,.obox,.wbox{font-size:12px!important}
+  .sec-l{font-size:11px!important}
+
+  /* Botón Activos/Finalizados compacto en PC */
+  .modo-sw{display:inline-flex!important;width:auto!important;gap:4px!important;background:var(--bg3);padding:3px;border-radius:8px;border:1px solid var(--border)}
+  .msw-btn{flex:0 0 auto!important;font-size:12px!important;padding:6px 14px!important;border:none!important}
+
+  /* Grids PC */
+  .tdc-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:14px}
+  .tdc-grid .tdc-card{margin-bottom:0!important;padding:15px 16px!important}
+  .tdc-name{font-size:15px!important}
+  .tdc-det{font-size:11.5px!important}
+  .tdc-bll{font-size:10px!important}
+  .tdc-blv{font-size:14.5px!important}
+  .tdc-tag{font-size:10.5px!important}
+
+  .aho-apartados-grid{grid-template-columns:repeat(2,1fr)!important;gap:12px!important}
+
+  /* Modales tipo ventana centrada PC */
+  .overlay{align-items:center!important}
+  .modal{border-radius:14px!important;max-width:480px!important;padding:22px 22px 18px!important}
+  .m-handle{display:none!important}
+  .m-footer{justify-content:flex-end!important}
+  .m-footer .btn{flex:0 0 auto!important}
+}
+
+/* ── TEMA RETRO 8-BIT (CONTROLADO SIN DESBORDES) ── */
+body.theme-retro{
+  --bg:#090A1A;--bg2:#11132B;--bg3:#1A1D3D;--bg4:#252957;
+  --card:#11132B;--card2:#1A1D3D;
+  --border:#2E356B;--border2:#00F5D4;
+  --text:#F1F5FF;--text2:#A5B4FC;--text3:#6366F1;
+  --blue:#00E5FF;--green:#00FF9C;--red:#FF3D71;--amber:#FFE600;
+  --purple:#C084FC;--teal:#00F5D4;
+  --in-bg:#0B0C20;--in-border:#00F5D4;
+  --sb-bg:#070815;--sb-border:#00FF9C;--sb-text:#A5B4FC;
+  --sb-hover:#16193A;--sb-active:#1E2252;--sb-text-h:#FFFFFF;
+  --disp-g1:#0E1233;--disp-g2:#171B4A;--disp-border:#FFE600;
+  --r:2px;--rs:2px;--rl:2px;
+  --font:'DM Mono',monospace;
+  --mono:'DM Mono',monospace;
+}
+body.theme-retro .sb-logo,
+body.theme-retro .hdr-title,
+body.theme-retro .dt-title,
+body.theme-retro .m-title,
+body.theme-retro .col-hdr,
+body.theme-retro .card-hdr > span{
+  font-family:'Silkscreen',monospace!important;
+  letter-spacing:0!important;
+}
+body.theme-retro .card,
+body.theme-retro .col-card,
+body.theme-retro .met,
+body.theme-retro .disp,
+body.theme-retro .modal,
+body.theme-retro .tdc-card,
+body.theme-retro .msi,
+body.theme-retro .deu,
+body.theme-retro .aho-ap-card,
+body.theme-retro .btn,
+body.theme-retro .fi,
+body.theme-retro .pnav-btn,
+body.theme-retro .pnav-label{
+  border-radius:2px!important;
+  border-width:2px!important;
+  box-shadow:3px 3px 0 rgba(0,255,156,.2);
+}
+body.theme-retro .disp{border-color:#FFE600!important;box-shadow:4px 4px 0 rgba(255,230,0,.22)}
+body.theme-retro .disp-a{color:#FFE600!important;font-size:24px!important;word-break:break-word}
+body.theme-retro .sb-tab.on{border:2px solid #00E5FF!important;color:#00E5FF!important;background:#16193A!important}
+body.theme-retro .pnav-label.pnav-activo{background:#00FF9C!important;color:#090A1A!important;border-color:#00FF9C!important}
+body.theme-retro .btn-p{background:#00FF9C!important;color:#090A1A!important;border:2px solid #00FF9C!important;font-weight:700}
+body.theme-retro .mobile-bottom-nav{border-top:2px solid #00FF9C!important;background:#070815!important}
+body.theme-retro .mbn-item.on{color:#00FF9C!important;background:rgba(0,255,156,.14)!important}
+body.theme-retro *{min-width:0}
+body.theme-retro .row-l,
+body.theme-retro .row-lnk,
+body.theme-retro .row-a,
+body.theme-retro .met-v{overflow-wrap:anywhere}

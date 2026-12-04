@@ -9,7 +9,8 @@
 <title>Mis Finanzas</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💰</text></svg>">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/main.css?v=3.6">
+<link rel="stylesheet" href="css/main.css?v=4.0">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -79,28 +80,69 @@
 <div class="sidebar" id="sidebar">
   <div class="sb-logo">Mis <span>Finanzas</span></div>
   <div class="sb-date" id="sb-date">—</div>
-  <button id="notif-btn-sb" onclick="abrirNotificaciones()" title="Notificaciones" style="position:relative;display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;margin-bottom:6px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);cursor:pointer;font-size:13px;font-weight:600;font-family:var(--font)">
-    <span style="font-size:16px">🔔</span>
+  <button id="notif-btn-sb" onclick="abrirNotificaciones()" title="Notificaciones" class="sb-notif-btn">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
     <span style="flex:1;text-align:left">Notificaciones</span>
     <span id="notif-badge-sb" style="display:none;background:var(--red);color:#fff;font-size:10px;font-weight:700;min-width:18px;height:18px;border-radius:9px;padding:0 5px;align-items:center;justify-content:center">0</span>
   </button>
+
   <div class="sb-sep">Navegación</div>
-  <button class="sb-tab on" data-tab="principal" onclick="goSidebar('principal',this)"><span class="ti">·</span>Principal</button>
+  <button class="sb-tab on" data-tab="principal" onclick="goSidebar('principal',this)">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <span>Principal</span>
+  </button>
 
   <div class="sb-group-title" data-section-group="percepciones">PERCEPCIONES</div>
-  <button class="sb-tab" data-tab="extras" onclick="goSidebar('extras',this)"><span class="ti">+</span>Extras</button>
-  <button class="sb-tab" data-tab="divisas" onclick="goSidebar('divisas',this)"><span class="ti">$</span>Divisas</button>
+  <button class="sb-tab" data-tab="extras" onclick="goSidebar('extras',this)">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+    <span>Extras</span>
+  </button>
+  <button class="sb-tab" data-tab="divisas" onclick="goSidebar('divisas',this)">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+    <span>Divisas</span>
+  </button>
 
   <div class="sb-group-title" data-section-group="deducciones">DEDUCCIONES</div>
-  <button class="sb-tab" data-tab="servicios" onclick="goSidebar('servicios',this)"><span class="ti">·</span>Servicios</button>
-  <button class="sb-tab" data-tab="compras" onclick="goSidebar('compras',this)"><span class="ti">·</span>Compras TDC</button>
-  <button class="sb-tab" data-tab="tdc" onclick="goSidebar('tdc',this)"><span class="ti">·</span>TDC</button>
-  <button class="sb-tab" data-tab="msi" onclick="goSidebar('msi',this)"><span class="ti">·</span>MSI</button>
-  <button class="sb-tab" data-tab="deudas" onclick="goSidebar('deudas',this)"><span class="ti">·</span>Deudas</button>
-  <button class="sb-tab" data-tab="otros" onclick="goSidebar('otros',this)"><span class="ti">·</span>Otros</button>
+  <div class="sb-tree-parent" data-section-tree="tdc">
+    <div class="sb-tab-row">
+      <button class="sb-tab" data-tab="tdc" onclick="goSidebar('tdc',this)" style="flex:1;margin-bottom:0">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+        <span>TDC</span>
+      </button>
+      <button type="button" class="sb-chev-btn" id="sb-tdc-chev" onclick="toggleTdcSubmenu(event)" title="Mostrar/Ocultar Compras y MSI">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+    </div>
+    <div class="sb-sub-group" id="sb-tdc-children">
+      <button class="sb-tab sb-sub-tab" data-tab="compras" onclick="goSidebar('compras',this)">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+        <span>Compras TDC</span>
+      </button>
+      <button class="sb-tab sb-sub-tab" data-tab="msi" onclick="goSidebar('msi',this)">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>MSI</span>
+      </button>
+    </div>
+  </div>
+  <button class="sb-tab" data-tab="servicios" onclick="goSidebar('servicios',this)">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+    <span>Servicios</span>
+  </button>
+  <button class="sb-tab" data-tab="deudas" onclick="goSidebar('deudas',this)">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+    <span>Deudas</span>
+  </button>
+  <button class="sb-tab" data-tab="otros" onclick="goSidebar('otros',this)">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+    <span>Otros</span>
+  </button>
 
   <div class="sb-group-title" data-section-group="ahorro">AHORRO</div>
-  <button class="sb-tab" data-tab="ahorro" onclick="goSidebar('ahorro',this)"><span class="ti">·</span>Ahorro</button>
+  <button class="sb-tab" data-tab="ahorro" onclick="goSidebar('ahorro',this)">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/></svg>
+    <span>Ahorro</span>
+  </button>
+
   <div class="sb-alert pending" id="sb-alert">Cargando...</div>
   <div id="sb-user-info"></div>
 </div>
@@ -138,18 +180,65 @@
     </div>
   </div>
 
-  <div class="tabs" id="tabs">
-    <button class="tab on" onclick="goTab('principal',this)">Principal</button>
-    <button class="tab" onclick="goTab('extras',this)">Extras</button>
-    <button class="tab" onclick="goTab('divisas',this)">Divisas</button>
-    <button class="tab" onclick="goTab('servicios',this)">Servicios</button>
-    <button class="tab" onclick="goTab('compras',this)">Compras TDC</button>
-    <button class="tab" onclick="goTab('tdc',this)">TDC</button>
-    <button class="tab" onclick="goTab('msi',this)">MSI</button>
-    <button class="tab" onclick="goTab('deudas',this)">Deudas</button>
-    <button class="tab" onclick="goTab('otros',this)">Otros</button>
-    <button class="tab" onclick="goTab('ahorro',this)">Ahorro</button>
+  <div class="tabs" id="tabs" style="display:none!important">
+    <button class="tab on" data-tab="principal" onclick="goTab('principal',this)">Principal</button>
+    <button class="tab" data-tab="extras" onclick="goTab('extras',this)">Extras</button>
+    <button class="tab" data-tab="divisas" onclick="goTab('divisas',this)">Divisas</button>
+    <button class="tab" data-tab="tdc" onclick="goTab('tdc',this)">TDC</button>
+    <button class="tab" data-tab="compras" onclick="goTab('compras',this)">Compras TDC</button>
+    <button class="tab" data-tab="msi" onclick="goTab('msi',this)">MSI</button>
+    <button class="tab" data-tab="servicios" onclick="goTab('servicios',this)">Servicios</button>
+    <button class="tab" data-tab="deudas" onclick="goTab('deudas',this)">Deudas</button>
+    <button class="tab" data-tab="otros" onclick="goTab('otros',this)">Otros</button>
+    <button class="tab" data-tab="ahorro" onclick="goTab('ahorro',this)">Ahorro</button>
   </div>
+
+  <!-- ── BARRA INFERIOR MÓVIL (Principal estático + Carrusel Iconos + Texto) ── -->
+  <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Navegación móvil">
+    <button class="mbn-item mbn-home on" data-tab="principal" onclick="goTabBtn('principal')">
+      <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>Principal</span>
+    </button>
+    <div class="mbn-divider"></div>
+    <div class="mbn-scroll">
+      <button class="mbn-item" data-tab="tdc" onclick="goTabBtn('tdc')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+        <span>TDC</span>
+      </button>
+      <button class="mbn-item" data-tab="compras" onclick="goTabBtn('compras')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+        <span>Compras</span>
+      </button>
+      <button class="mbn-item" data-tab="msi" onclick="goTabBtn('msi')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>MSI</span>
+      </button>
+      <button class="mbn-item" data-tab="servicios" onclick="goTabBtn('servicios')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        <span>Servicios</span>
+      </button>
+      <button class="mbn-item" data-tab="deudas" onclick="goTabBtn('deudas')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <span>Deudas</span>
+      </button>
+      <button class="mbn-item" data-tab="otros" onclick="goTabBtn('otros')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span>Otros</span>
+      </button>
+      <button class="mbn-item" data-tab="ahorro" onclick="goTabBtn('ahorro')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/></svg>
+        <span>Ahorro</span>
+      </button>
+      <button class="mbn-item" data-tab="extras" onclick="goTabBtn('extras')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        <span>Extras</span>
+      </button>
+      <button class="mbn-item" data-tab="divisas" onclick="goTabBtn('divisas')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        <span>Divisas</span>
+      </button>
+    </div>
+  </nav>
 
   <!-- ══ PRINCIPAL ══ -->
   <div class="scr on" id="scr-principal">
@@ -318,14 +407,25 @@
       <div class="dash-chart-leg" id="dash-chart-leg"></div>
     </div>
 
-    <div class="mets">
-      <div class="met"><div class="met-l">Ganado este mes</div><div class="met-v g" id="m-mes-g">$0</div></div>
-      <div class="met"><div class="met-l">Gastado este mes</div><div class="met-v r" id="m-mes-r">$0</div></div>
-      <div class="met"><div class="met-l">Disponible</div><div class="met-v b" id="m-disp">$0</div></div>
-      <div class="met"><div class="met-l">Ganado año</div><div class="met-v g" id="m-ano-g">$0</div></div>
-      <div class="met"><div class="met-l">Gastado año</div><div class="met-v r" id="m-ano-r">$0</div></div>
-      <div class="met"><div class="met-l">Acumulado año</div><div class="met-v a" id="m-acum">$0</div></div>
-      <div class="met"><div class="met-l">Ahorro acumulado</div><div class="met-v g" id="m-ahorro-acum">$0</div></div>
+    <div class="mets mets-v4">
+      <div class="met">
+        <div class="met-l">Ganado este mes</div>
+        <div class="met-v g" id="m-mes-g">$0.00</div>
+      </div>
+      <div class="met">
+        <div class="met-l">Gastado este mes</div>
+        <div class="met-v r" id="m-mes-r">$0.00</div>
+      </div>
+      <div class="met">
+        <div class="met-l">Ahorro acumulado</div>
+        <div class="met-v g" id="m-ahorro-acum">$0.00</div>
+      </div>
+      <div class="met">
+        <div class="met-l">Acumulado del año</div>
+        <div class="met-v a" id="m-acum">$0.00</div>
+        <div class="met-sub">Ganado <span id="m-ano-g">$0</span> · Gastado <span id="m-ano-r">$0</span></div>
+        <span id="m-disp" style="display:none">$0</span>
+      </div>
     </div>
 
     <!-- Desglose de periodo guardado (read-only, solo visible para periodos pasados) -->
@@ -440,15 +540,23 @@
   <!-- ══ TDC (Estado de Cuenta por Tarjeta) ══ -->
   <div class="scr" id="scr-tdc">
     <div class="desktop-topbar" style="display:none">
-      <div class="dt-title">Tarjetas de Crédito — Estado de Cuenta</div>
-      <div class="dt-date" id="dt-date-tdc">—</div>
+      <div class="dt-title">Tarjetas de Crédito</div>
+      <div class="dt-topright">
+        <button class="btn btn-g btn-sm" onclick="abrirExportPdfTdc()">Exportar PDF</button>
+        <button class="btn btn-p btn-sm" onclick="abrirAgregarTar()">+ Agregar tarjeta</button>
+      </div>
     </div>
-    <div id="tdc-cards-list"></div>
-    <button class="btn btn-g" style="width:100%;margin-bottom:12px" onclick="openModal('m-tar')">+ Agregar tarjeta</button>
+    <div class="mobile-action-bar mobile-only" style="gap:8px;margin-bottom:12px">
+      <button class="btn btn-p btn-sm" style="flex:1;justify-content:center" onclick="abrirAgregarTar()">+ Agregar tarjeta</button>
+      <button class="btn btn-g btn-sm" style="flex:1;justify-content:center" onclick="abrirExportPdfTdc()">Exportar PDF</button>
+    </div>
+    <div id="tdc-cards-list" class="tdc-grid"></div>
     <div class="card">
       <div class="card-hdr">
-        <span>🏦 Estado de cuenta por corte</span>
-        <button class="add-btn" id="btn-ajuste-corte" onclick="abrirAjusteCorteTdc()" style="display:none">⚙️ Ajustar fechas de este corte</button>
+        <span>Estado de cuenta por corte</span>
+        <div style="display:flex;gap:6px;align-items:center">
+          <button class="add-btn" id="btn-ajuste-corte" onclick="abrirAjusteCorteTdc()" style="display:none">Ajustar fechas de corte</button>
+        </div>
       </div>
       <div id="tdc-edo-tabs" class="chip-row" style="margin-bottom:12px"></div>
       <div class="pnav" id="tdc-corte-nav" style="display:none;margin-bottom:12px">
@@ -600,62 +708,56 @@
     </div>
   </div>
 
-  <!-- ══ AHORRO ══ -->
+  <!-- ══ AHORRO (Apartados por Periodo) ══ -->
   <div class="scr" id="scr-ahorro">
     <div class="desktop-topbar" style="display:none">
-      <div class="dt-title">Ahorro</div>
-      <div class="dt-date" id="dt-date-aho">—</div>
-    </div>
-    <div class="card">
-      <div class="card-hdr"><span>Configuración de ahorro</span></div>
-      <div class="modo-sw">
-        <button class="msw-btn on" id="msw-pct" onclick="setAhoModo('pct')">% Porcentaje</button>
-        <button class="msw-btn" id="msw-fix" onclick="setAhoModo('fix')">$ Cantidad fija</button>
+      <div class="dt-title">Ahorro — Apartados</div>
+      <div class="dt-topright">
+        <div class="pnav">
+          <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+          <div class="pnav-label" id="pnav-lbl-aho-dt">—</div>
+          <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+        </div>
+        <button class="btn btn-g btn-sm" onclick="abrirExportPdfAho()">Exportar PDF</button>
+        <button class="btn btn-p btn-sm" onclick="abrirNuevoApartado()">+ Nuevo apartado</button>
       </div>
+    </div>
+    <div class="pnav mobile-only">
+      <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+      <div class="pnav-label" id="pnav-lbl-aho">—</div>
+      <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+    </div>
+    <div class="mobile-action-bar mobile-only" style="gap:8px;margin-bottom:12px">
+      <button class="btn btn-p btn-sm" style="flex:1;justify-content:center" onclick="abrirNuevoApartado()">+ Nuevo apartado</button>
+      <button class="btn btn-g btn-sm" style="flex:1;justify-content:center" onclick="abrirExportPdfAho()">Exportar PDF</button>
+    </div>
+
+    <div class="aho-summary-grid">
+      <div class="card aho-sum-card">
+        <div class="fl">Ahorrado en este periodo</div>
+        <div class="aho-sum-val g" id="aho-v4-periodo">$0.00</div>
+        <div class="aho-sum-sub">Suma de tus aportes (manuales y automáticos) en este periodo</div>
+      </div>
+      <div class="card aho-sum-card">
+        <div class="fl">Total acumulado en apartados</div>
+        <div class="aho-sum-val b" id="aho-v4-total">$0.00</div>
+        <div class="aho-sum-sub">Saldo total acumulado hasta el periodo seleccionado</div>
+      </div>
+    </div>
+
+    <div id="aho-apartados-list" class="aho-apartados-grid"></div>
+
+    <!-- Contenedor legacy oculto para compatibilidad con renderAhorroConfig -->
+    <div style="display:none">
+      <button id="msw-pct"></button><button id="msw-fix"></button>
       <div id="aho-pct-block">
-        <div class="slider-r">
-          <label>Porcentaje</label>
-          <input type="range" min="1" max="30" value="10" step="1" id="pct-sl" oninput="onPctChange(this.value)">
-          <div class="slider-v" id="pct-lbl">10%</div>
-        </div>
-        <div class="aho-wrap">
-          <div class="ring-c">
-            <svg width="64" height="64" viewBox="0 0 64 64">
-              <circle cx="32" cy="32" r="26" fill="none" stroke="var(--border)" stroke-width="7"/>
-              <circle id="ring-arc" cx="32" cy="32" r="26" fill="none" stroke="var(--green)" stroke-width="7"
-                stroke-dasharray="163.4" stroke-dashoffset="147.1"
-                stroke-linecap="round" transform="rotate(-90 32 32)"/>
-            </svg>
-            <div class="ring-txt" id="ring-lbl">10%</div>
-          </div>
-          <div class="aho-data">
-            <div class="aho-amt" id="aho-amt">$0.00</div>
-            <div class="aho-sub" id="aho-sub">de $0 percepciones</div>
-          </div>
-        </div>
-        <div class="frow">
-          <div class="fg">
-            <div class="fl">Monto a guardar — presiona Enter para validar</div>
-            <input class="fi" type="number" id="aho-inp" inputmode="decimal"
-              onkeydown="if(event.key==='Enter'){event.preventDefault();validarAho(this)}">
-          </div>
-        </div>
-        <div class="ibox" id="aho-box">Ajusta el slider y presiona Enter para confirmar.</div>
+        <input type="range" id="pct-sl" value="10"><span id="pct-lbl">10%</span>
+        <svg><circle id="ring-arc"></circle></svg><span id="ring-lbl">10%</span>
+        <span id="aho-amt">$0</span><span id="aho-sub"></span>
+        <input id="aho-inp"><div id="aho-box"></div>
       </div>
-      <div id="aho-fix-block" style="display:none">
-        <div class="frow">
-          <div class="fg"><div class="fl">Cantidad fija a ahorrar</div>
-            <input class="fi" type="number" id="aho-fijo" inputmode="decimal" placeholder="1000" oninput="onAhoFijoChange()">
-          </div>
-          <div class="fg"><div class="fl">Equivale a</div>
-            <input class="fi" readonly id="aho-pct-eq" value="—">
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-hdr"><span>Historial de ahorro</span></div>
-      <div id="aho-hist"><div class="empty">Sin periodos guardados aún.</div></div>
+      <div id="aho-fix-block"><input id="aho-fijo"><input id="aho-pct-eq"></div>
+      <div id="aho-hist"></div>
     </div>
   </div>
 </div>
@@ -775,6 +877,7 @@
         <button class="btn onb-theme" data-theme="oscuro" onclick="onbTheme('oscuro')">🌙 Oscuro</button>
         <button class="btn onb-theme" data-theme="claro" onclick="onbTheme('claro')">☀️ Claro</button>
         <button class="btn onb-theme" data-theme="clasico" onclick="onbTheme('clasico')">📘 Clásico</button>
+        <button class="btn onb-theme" data-theme="retro" onclick="onbTheme('retro')">🕹️ Retro 8-Bit</button>
       </div>
       <div class="m-footer">
         <button class="btn btn-g" style="flex:1" onclick="onbNext(1)">← Atrás</button>
@@ -900,6 +1003,7 @@
             <option value="clasico">Clásico</option>
             <option value="oscuro">Oscuro profundo</option>
             <option value="claro">Claro</option>
+            <option value="retro">Retro 8-Bit</option>
           </select>
         </div></div>
         <div class="frow"><div class="fg"><div class="fl">Tamaño de texto</div>
@@ -939,9 +1043,24 @@
           Limpia periodos de prueba en $0 o reinicia tu historial desde hoy sin perder tus tarjetas, servicios, MSI ni deudas.
         </div>
         <div style="display:flex;flex-direction:column;gap:8px">
-          <button class="btn btn-g btn-sm" style="width:100%;justify-content:center" onclick="limpiarPeriodosEnCero()">🧹 Limpiar periodos pasados en $0</button>
-          <button class="btn btn-danger btn-sm" style="width:100%;justify-content:center" onclick="reiniciarHistorialDesdeHoy()">🔄 Empezar mi historial desde HOY</button>
-          <button class="btn btn-g btn-sm" style="width:100%;justify-content:center;color:var(--teal);border-color:rgba(45,212,191,.3)" onclick="exportarRespaldoJSON()">📥 Exportar respaldo completo (.json)</button>
+          <button class="btn btn-g btn-sm" style="width:100%;justify-content:center" onclick="limpiarPeriodosEnCero()">Limpiar periodos pasados en $0</button>
+          <button class="btn btn-g btn-sm" style="width:100%;justify-content:center;color:var(--amber);border-color:rgba(251,191,36,.35)" onclick="reiniciarHistorialDesdeHoy()">Empezar historial desde HOY (conserva datos)</button>
+          <div style="display:flex;gap:6px;margin-top:4px">
+            <select class="fi" id="cfg-clean-sec" style="flex:1;padding:6px 10px;font-size:12px">
+              <option value="">Limpiar sección específica...</option>
+              <option value="servicios">Servicios</option>
+              <option value="movimientos">Compras TDC</option>
+              <option value="msis">MSI</option>
+              <option value="deudas">Deudas y Tandas</option>
+              <option value="extras">Extras</option>
+              <option value="otros">Otros gastos</option>
+              <option value="ahorro">Apartados de Ahorro</option>
+              <option value="historial">Historial de periodos</option>
+            </select>
+            <button class="btn btn-danger btn-sm" onclick="limpiarSeccionEspecifica()">Vaciar</button>
+          </div>
+          <button class="btn btn-danger btn-sm" style="width:100%;justify-content:center;margin-top:4px" onclick="reiniciarAppDeFabrica()">Reiniciar app de fábrica (desde 0 + tutorial)</button>
+          <button class="btn btn-g btn-sm" style="width:100%;justify-content:center;color:var(--teal);border-color:rgba(45,212,191,.3)" onclick="exportarRespaldoJSON()">Exportar respaldo completo (.json)</button>
         </div>
       </div>
     </div>
@@ -1160,7 +1279,7 @@
 <div class="overlay" id="m-tar">
   <div class="modal">
     <div class="m-handle"></div>
-    <div class="m-title">🏦 Nueva tarjeta</div>
+    <div class="m-title" id="m-tar-title">Nueva tarjeta</div>
     <div class="frow"><div class="fg"><div class="fl">Nombre de la tarjeta</div><input class="fi" id="tar-n" placeholder="Ej: BBVA Azul, Nu, Banamex"></div></div>
     <div class="frow">
       <div class="fg"><div class="fl">Día de corte (1-31)</div><input class="fi" type="number" id="tar-c" placeholder="5" min="1" max="31" inputmode="decimal"></div>
@@ -1170,27 +1289,36 @@
       <div class="fl">¿Cómo se calcula la fecha límite?</div>
       <input type="hidden" id="tar-modo" value="DÍA DEL MES">
       <div class="seg-ctrl" id="tar-modo-seg">
-        <button type="button" class="seg-btn on" data-val="DÍA DEL MES" onclick="setSeg('tar-modo','DÍA DEL MES')">📅 Día fijo del mes</button>
-        <button type="button" class="seg-btn" data-val="DÍAS PARA PAGAR" onclick="setSeg('tar-modo','DÍAS PARA PAGAR')">⏱️ Días tras corte</button>
+        <button type="button" class="seg-btn on" data-val="DÍA DEL MES" onclick="setSeg('tar-modo','DÍA DEL MES')">Día fijo del mes</button>
+        <button type="button" class="seg-btn" data-val="DÍAS PARA PAGAR" onclick="setSeg('tar-modo','DÍAS PARA PAGAR')">Días tras corte</button>
       </div>
     </div></div>
     <div class="frow"><div class="fg">
       <div class="fl">Color de la tarjeta</div>
       <input type="hidden" id="tar-col" value="tdc-b">
       <div class="color-swatches" id="tar-col-swatches">
-        <div class="c-swatch on" data-col="tdc-b" style="background:#1A55C0" onclick="setTarColor('tdc-b',this)"></div>
-        <div class="c-swatch" data-col="tdc-g" style="background:#057055" onclick="setTarColor('tdc-g',this)"></div>
-        <div class="c-swatch" data-col="tdc-p" style="background:#5B21B6" onclick="setTarColor('tdc-p',this)"></div>
-        <div class="c-swatch" data-col="tdc-a" style="background:#A05120" onclick="setTarColor('tdc-a',this)"></div>
-        <div class="c-swatch" data-col="tdc-r" style="background:#B91C1C" onclick="setTarColor('tdc-r',this)"></div>
-        <div class="c-swatch" data-col="tdc-t" style="background:#0F766E" onclick="setTarColor('tdc-t',this)"></div>
-        <div class="c-swatch" data-col="tdc-s" style="background:#374151" onclick="setTarColor('tdc-s',this)"></div>
-        <div class="c-swatch" data-col="tdc-w" style="background:#F8FAFC;border:1px solid #94A3B8" onclick="setTarColor('tdc-w',this)"></div>
+        <div class="c-swatch on" data-col="tdc-b" style="background:#1A55C0" onclick="setTarColor('tdc-b',this)" title="Azul"></div>
+        <div class="c-swatch" data-col="tdc-g" style="background:#057055" onclick="setTarColor('tdc-g',this)" title="Verde"></div>
+        <div class="c-swatch" data-col="tdc-p" style="background:#5B21B6" onclick="setTarColor('tdc-p',this)" title="Morado"></div>
+        <div class="c-swatch" data-col="tdc-y" style="background:#EAB308" onclick="setTarColor('tdc-y',this)" title="Amarillo"></div>
+        <div class="c-swatch" data-col="tdc-o" style="background:#EA580C" onclick="setTarColor('tdc-o',this)" title="Naranja"></div>
+        <div class="c-swatch" data-col="tdc-r" style="background:#B91C1C" onclick="setTarColor('tdc-r',this)" title="Rojo"></div>
+        <div class="c-swatch" data-col="tdc-pk" style="background:#DB2777" onclick="setTarColor('tdc-pk',this)" title="Rosa"></div>
+        <div class="c-swatch" data-col="tdc-t" style="background:#0F766E" onclick="setTarColor('tdc-t',this)" title="Teal"></div>
+        <div class="c-swatch" data-col="tdc-a" style="background:#A05120" onclick="setTarColor('tdc-a',this)" title="Bronce"></div>
+        <div class="c-swatch" data-col="tdc-s" style="background:#374151" onclick="setTarColor('tdc-s',this)" title="Gris"></div>
+        <div class="c-swatch" data-col="tdc-k" style="background:#0A0A0A;border:1px solid #475569" onclick="setTarColor('tdc-k',this)" title="Negro mate"></div>
+        <div class="c-swatch" data-col="tdc-w" style="background:#F8FAFC;border:1px solid #94A3B8" onclick="setTarColor('tdc-w',this)" title="Blanco"></div>
+      </div>
+      <div class="custom-color-row">
+        <label for="tar-col-custom" style="font-size:11px;color:var(--text2)">Paleta personalizada:</label>
+        <input type="color" id="tar-col-custom" value="#1A55C0" oninput="onCustomTarColor(this.value)">
+        <span id="tar-col-hex" style="font-size:11px;font-family:var(--mono);color:var(--text3)">Predefinido</span>
       </div>
     </div></div>
     <div class="m-footer">
-      <button class="btn btn-g" style="flex:1" onclick="closeModal('m-tar')">Cancelar</button>
-      <button class="btn btn-p" style="flex:2" onclick="guardarTar()">Guardar tarjeta</button>
+      <button class="btn btn-g" onclick="closeModal('m-tar')">Cancelar</button>
+      <button class="btn btn-p" id="tar-btn-save" onclick="guardarTar()">Guardar tarjeta</button>
     </div>
   </div>
 </div>
@@ -1339,8 +1467,107 @@
 </div>
 
 
+
+<!-- Exportar PDF TDC (Voucher) -->
+<div class="overlay" id="m-pdf-tdc">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title">Exportar Voucher PDF — TDC</div>
+    <div class="frow"><div class="fg">
+      <div class="fl">Tarjetas a incluir</div>
+      <select class="fi" id="pdf-tdc-tar"></select>
+    </div></div>
+    <div class="frow"><div class="fg">
+      <div class="fl">¿Qué gastos incluir?</div>
+      <input type="hidden" id="pdf-tdc-filtro" value="ambos">
+      <div class="seg-ctrl" id="pdf-tdc-filtro-seg">
+        <button type="button" class="seg-btn" data-val="mio" onclick="setSeg('pdf-tdc-filtro','mio')">Solo mío</button>
+        <button type="button" class="seg-btn" data-val="terceros" onclick="setSeg('pdf-tdc-filtro','terceros')">Solo terceros</button>
+        <button type="button" class="seg-btn on" data-val="ambos" onclick="setSeg('pdf-tdc-filtro','ambos')">Ambos</button>
+      </div>
+    </div></div>
+    <div class="ibox" style="margin-bottom:0">
+      Se generará un formato tipo voucher del periodo activo con desglose por tarjeta, mensualidades MSI (ej. 9/12), montos de esta quincena/semana y totales finales.
+    </div>
+    <div class="m-footer">
+      <button class="btn btn-g" onclick="closeModal('m-pdf-tdc')">Cancelar</button>
+      <button class="btn btn-p" onclick="generarPdfTdc()">Generar PDF / Imprimir</button>
+    </div>
+  </div>
+</div>
+
+<!-- Crear / Editar Apartado de Ahorro -->
+<div class="overlay" id="m-aho-apartado">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title" id="m-aho-ap-title">Nuevo apartado de ahorro</div>
+    <div class="frow"><div class="fg"><div class="fl">Nombre del apartado</div><input class="fi" id="aho-ap-nombre" placeholder="Ej: Coche, Zapatos, Emergencias"></div></div>
+    <div class="frow"><div class="fg"><div class="fl">Meta objetivo $ (opcional)</div><input class="fi" type="number" id="aho-ap-meta" placeholder="Ej: 15000" inputmode="decimal"></div></div>
+    <div class="frow"><div class="fg">
+      <div class="fl">Modo de aportación por periodo</div>
+      <input type="hidden" id="aho-ap-modo" value="manual">
+      <div class="seg-ctrl" id="aho-ap-modo-seg">
+        <button type="button" class="seg-btn on" data-val="manual" onclick="setSeg('aho-ap-modo','manual');toggleAhoApModo()">Manual</button>
+        <button type="button" class="seg-btn" data-val="auto" onclick="setSeg('aho-ap-modo','auto');toggleAhoApModo()">Automático</button>
+      </div>
+    </div></div>
+    <div id="aho-ap-auto-wrap" style="display:none">
+      <div class="frow">
+        <div class="fg"><div class="fl">Tipo automático</div>
+          <select class="fi" id="aho-ap-auto-tipo">
+            <option value="fijo">Cantidad fija ($)</option>
+            <option value="pct">Porcentaje del periodo (%)</option>
+          </select>
+        </div>
+        <div class="fg"><div class="fl">Valor</div><input class="fi" type="number" id="aho-ap-auto-val" placeholder="Ej: 500 o 10" inputmode="decimal"></div>
+      </div>
+    </div>
+    <div class="m-footer">
+      <button class="btn btn-g" onclick="closeModal('m-aho-apartado')">Cancelar</button>
+      <button class="btn btn-p" id="aho-ap-btn-save" onclick="guardarApartado()">Guardar apartado</button>
+    </div>
+  </div>
+</div>
+
+<!-- Aportar a un Apartado -->
+<div class="overlay" id="m-aho-aporte">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title" id="m-aho-aporte-title">Registrar ahorro</div>
+    <div class="frow">
+      <div class="fg"><div class="fl">Monto a guardar $ MXN</div><input class="fi" type="number" id="aho-aporte-monto" placeholder="500" inputmode="decimal"></div>
+      <div class="fg"><div class="fl">Fecha</div><input class="fi" type="date" id="aho-aporte-fecha"></div>
+    </div>
+    <div class="frow"><div class="fg"><div class="fl">Nota (opcional)</div><input class="fi" id="aho-aporte-nota" placeholder="Ej: Quincena diciembre"></div></div>
+    <div class="m-footer">
+      <button class="btn btn-g" onclick="closeModal('m-aho-aporte')">Cancelar</button>
+      <button class="btn btn-p" onclick="guardarAporteApartado()">Guardar aporte</button>
+    </div>
+  </div>
+</div>
+
+<!-- Exportar PDF Ahorro -->
+<div class="overlay" id="m-pdf-aho">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title">Exportar Historial de Ahorro (PDF)</div>
+    <div class="frow"><div class="fg">
+      <div class="fl">Apartados a exportar</div>
+      <select class="fi" id="pdf-aho-ap"></select>
+    </div></div>
+    <div class="ibox" style="margin-bottom:0">
+      Incluye todas las fechas de ahorro, montos guardados y el total acumulado por apartado.
+    </div>
+    <div class="m-footer">
+      <button class="btn btn-g" onclick="closeModal('m-pdf-aho')">Cancelar</button>
+      <button class="btn btn-p" onclick="generarPdfAho()">Generar PDF / Imprimir</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/main.js?v=3.6"></script>
-<script src="js/auth.js?v=3.6"></script>
+<script src="js/main.js?v=4.0"></script>
+<script src="js/auth.js?v=4.0"></script>
+<script src="js/v4.js?v=4.0"></script>
 </body>
 </html>

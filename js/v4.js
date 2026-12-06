@@ -1495,7 +1495,7 @@
     }
 
     const host = document.createElement('div');
-    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:740px;background:#ffffff;color:#0F172A;z-index:-1;padding:0;margin:0;';
+    host.style.cssText = 'position:fixed;left:0;top:0;width:720px;background:#ffffff;color:#0F172A;z-index:-9999;opacity:0;pointer-events:none;padding:0;margin:0;';
     host.innerHTML = `<style>${cssExtra}</style><div class="pdf-root">${bodyHtml}</div>`;
     document.body.appendChild(host);
 
@@ -1505,7 +1505,7 @@
         margin: [8, 8, 8, 8],
         filename: filename,
         image: { type: 'jpeg', quality: 0.96 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 760 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, x: 0, y: 0, width: 720, windowWidth: 720 },
         jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' },
         pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
       };

@@ -9,8 +9,8 @@
 <title>Mis Finanzas</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💰</text></svg>">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/main.css?v=4.0">
-<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">>
+<link rel="stylesheet" href="css/main.css?v=4.1">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -472,9 +472,17 @@
   <div class="scr" id="scr-extras">
     <div class="desktop-topbar" style="display:none">
       <div class="dt-title">Ingresos Extra</div>
-      <div class="dt-date" id="dt-date-ext">—</div>
+      <div class="dt-topright">
+        <div class="pnav">
+          <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+          <div class="pnav-label" id="pnav-lbl-ext-dt">—</div>
+          <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+          <button class="pnav-btn pnav-btn-add" onclick="agregarPeriodo()" style="font-size:13px;color:var(--green)">+</button>
+          <button class="pnav-btn pnav-btn-del" onclick="borrarPeriodo()" style="font-size:13px;color:var(--red)">×</button><button class="pnav-btn pnav-btn-trash" onclick="borrarSnapshotPeriodo()" title="Borrar snapshot del periodo navegado" style="font-size:13px;color:var(--amber);display:none">🗑</button>
+        </div>
+      </div>
     </div>
-    <div class="pnav">
+    <div class="pnav mobile-only">
       <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
       <div class="pnav-label" id="pnav-lbl-ext">—</div>
       <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
@@ -1491,7 +1499,7 @@
     </div>
     <div class="m-footer">
       <button class="btn btn-g" onclick="closeModal('m-pdf-tdc')">Cancelar</button>
-      <button class="btn btn-p" onclick="generarPdfTdc()">Generar PDF / Imprimir</button>
+      <button class="btn btn-p" id="btn-gen-pdf-tdc" onclick="generarPdfTdc()">Descargar PDF</button>
     </div>
   </div>
 </div>
@@ -1560,14 +1568,15 @@
     </div>
     <div class="m-footer">
       <button class="btn btn-g" onclick="closeModal('m-pdf-aho')">Cancelar</button>
-      <button class="btn btn-p" onclick="generarPdfAho()">Generar PDF / Imprimir</button>
+      <button class="btn btn-p" id="btn-gen-pdf-aho" onclick="generarPdfAho()">Descargar PDF</button>
     </div>
   </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/main.js?v=4.0"></script>
-<script src="js/auth.js?v=4.0"></script>
-<script src="js/v4.js?v=4.0"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="js/main.js?v=4.1"></script>
+<script src="js/auth.js?v=4.1"></script>
+<script src="js/v4.js?v=4.1"></script>
 </body>
 </html>

@@ -1172,3 +1172,110 @@ body.theme-retro .row-l,
 body.theme-retro .row-lnk,
 body.theme-retro .row-a,
 body.theme-retro .met-v{overflow-wrap:anywhere}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   V4.1: LAYOUT MOCKUP EXACTO EN PC (3 COLS PRINCIPAL + 2 COLS DEUDAS)
+         Y TEMA RETRO 8-BIT COMPLETO SIN DESBORDES
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Alineación limpia en pie de tarjeta de Deudas/Tandas (PC y móvil) */
+.deu-pago-row{
+  display:flex!important;align-items:center!important;
+  justify-content:flex-end!important;gap:8px!important;flex-wrap:wrap;
+}
+.deu-pago-row > span:first-child{margin-right:auto}
+
+@media(min-width:1080px){
+  /* Principal: 3 columnas lado a lado (Percepciones | Deducciones | Disponible) */
+  .two-col{
+    grid-template-columns:1fr 1fr 310px!important;
+    align-items:stretch!important;
+  }
+  #disp-card{
+    grid-column:auto!important;
+    flex-direction:column!important;
+    justify-content:space-between!important;
+    align-items:stretch!important;
+    padding:18px 20px!important;
+    margin-top:0!important;
+  }
+  #disp-card .disp-a{
+    font-size:28px!important;
+    line-height:1.15!important;
+    margin-top:4px;
+    word-break:break-word;
+  }
+  #disp-card .disp-extra{
+    display:grid!important;
+    grid-template-columns:1fr 1fr!important;
+    gap:12px 14px!important;
+    margin-top:16px!important;
+    padding-top:14px!important;
+    border-top:1px solid rgba(255,255,255,.12);
+  }
+  body.theme-claro #disp-card .disp-extra{
+    border-top-color:rgba(15,23,42,.12);
+  }
+
+  /* Deudas y Tandas en grid de 2 columnas */
+  #deu-list{
+    display:grid!important;
+    grid-template-columns:repeat(2,1fr)!important;
+    gap:12px!important;
+  }
+  #deu-list .empty{grid-column:1 / -1}
+  #deu-list .deu{margin-bottom:0!important;display:flex;flex-direction:column}
+  #deu-list .deu-pago-row{margin-top:auto;padding-top:10px}
+}
+
+/* ── TEMA RETRO 8-BIT COMPLETO (FUENTE PIXELADA EN BOTONES, MENÚ Y MONTOS) ── */
+body.theme-retro .sb-tab,
+body.theme-retro .sb-notif-btn,
+body.theme-retro .sb-sep,
+body.theme-retro .sb-group-title,
+body.theme-retro .btn,
+body.theme-retro .add-btn,
+body.theme-retro .clear-btn,
+body.theme-retro .msw-btn,
+body.theme-retro .seg-btn,
+body.theme-retro .item-edit-btn,
+body.theme-retro .tdc-card-btn,
+body.theme-retro .badge,
+body.theme-retro .modo-pill,
+body.theme-retro .pnav-label,
+body.theme-retro .mbn-item span,
+body.theme-retro .disp-l,
+body.theme-retro .disp-a,
+body.theme-retro .tot-a,
+body.theme-retro .met-l,
+body.theme-retro .met-v,
+body.theme-retro .tdc-name,
+body.theme-retro .tdc-blv,
+body.theme-retro .aho-sum-val,
+body.theme-retro .aho-ap-num-v,
+body.theme-retro .deu-name{
+  font-family:'Silkscreen',monospace!important;
+  letter-spacing:-0.02em!important;
+}
+
+body.theme-retro .sb-tab{font-size:11px!important;padding:7px 8px!important}
+body.theme-retro .sb-sub-tab{font-size:10px!important;padding:6px 8px!important}
+body.theme-retro .sb-notif-btn{font-size:11px!important}
+body.theme-retro .btn{font-size:11px!important}
+body.theme-retro .btn-sm,
+body.theme-retro .add-btn,
+body.theme-retro .clear-btn,
+body.theme-retro .item-edit-btn{font-size:10px!important}
+body.theme-retro .pnav-label{font-size:11px!important}
+body.theme-retro .modo-pill{font-size:10px!important}
+body.theme-retro .badge{font-size:9.5px!important}
+body.theme-retro .tot-a{font-size:13.5px!important}
+body.theme-retro .met-l{font-size:9px!important}
+body.theme-retro .met-v{font-size:14.5px!important}
+body.theme-retro .disp-a{font-size:21px!important}
+body.theme-retro .tdc-name{font-size:13px!important}
+body.theme-retro .tdc-blv{font-size:12.5px!important}
+body.theme-retro .aho-sum-val{font-size:17px!important}
+body.theme-retro .aho-ap-num-v{font-size:13px!important}
+body.theme-retro .mbn-item span{font-size:8.5px!important}

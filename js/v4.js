@@ -1472,4 +1472,275 @@
     }
   };
 
+
+
+  // ── 10. V4.1: DESCARGA DIRECTA DE PDF (iPHONE SAFARI/PWA + WINDOWS) ────
+  async function _descargarPdfDesdeHtml(bodyHtml, cssExtra, filename, btnId){
+    const btn = btnId ? id(btnId) : null;
+    const origTxt = btn ? btn.textContent : '';
+    if(btn){ btn.disabled = true; btn.textContent = 'Generando PDF...'; }
+
+    // Si html2pdf no cargó (ej. sin internet), fallback limpio a ventana imprimible
+    if(typeof window.html2pdf === 'undefined'){
+      const fallbackWin = window.open('', '_blank');
+      if(fallbackWin){
+        fallbackWin.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>${filename}</title><style>${cssExtra}</style></head><body>${bodyHtml}</body></html>`);
+        fallbackWin.document.close();
+        setTimeout(() => fallbackWin.print(), 300);
+      } else {
+        alert('No se pudo cargar el generador de PDF. Verifica tu conexión.');
+      }
+      if(btn){ btn.disabled = false; btn.textContent = origTxt; }
+      return;
+    }
+
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:740px;background:#ffffff;color:#0F172A;z-index:-1;padding:0;margin:0;';
+    host.innerHTML = `<style>${cssExtra}</style><div class="pdf-root">${bodyHtml}</div>`;
+    document.body.appendChild(host);
+
+    try {
+      const targetEl = host.querySelector('.pdf-root');
+      const opt = {
+        margin: [8, 8, 8, 8],
+        filename: filename,
+        image: { type: 'jpeg', quality: 0.96 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 760 },
+        jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' },
+        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+      };
+
+      const blob = await window.html2pdf().set(opt).from(targetEl).outputPdf('blob');
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isMobile = isIOS || /Android/i.test(navigator.userAgent);
+
+      if(isMobile && navigator.share && typeof File !== 'undefined'){
+        const file = new File([blob], filename, { type: 'application/pdf' });
+        if(navigator.canShare && navigator.canShare({ files: [file] })){
+          try {
+            await navigator.share({ files: [file], title: filename });
+            return;
+          } catch(shareErr){
+            if(shareErr && shareErr.name === 'AbortError') return;
+          }
+        }
+      }
+
+      const blobUrl = URL.createObjectURL(blob);
+      if(isIOS){
+        // Fallback iOS si Share API no está disponible: abrir PDF nativo en Safari
+        window.location.href = blobUrl;
+      } else {
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+      }
+    } catch(err){
+      console.error('Error generando PDF:', err);
+      alert('No se pudo generar el PDF. Intenta nuevamente.');
+    } finally {
+      host.remove();
+      if(btn){ btn.disabled = false; btn.textContent = origTxt; }
+    }
+  }
+
+  window.generarPdfTdc = async function(){
+    const tarElegida = id('pdf-tdc-tar')?.value || 'todas';
+    const filtro = id('pdf-tdc-filtro')?.value || 'ambos';
+    const p = PERIODOS[S.periodoIdx] || PERIODOS[0];
+    if(!p){ alert('No hay periodo seleccionado.'); return; }
+
+    const modoLbl = S.modo === 'SEMANAL' ? 'semana' : 'quincena';
+    const modoLblCap = S.modo === 'SEMANAL' ? 'SEMANA' : 'QUINCENA';
+    const periodoTitulo = `PERIODO ${fmtFechaLargaUpper(p.ini)} AL ${fmtFechaLargaUpper(p.fin)}`;
+    const filtroTitulo = filtro === 'mio' ? 'SOLO GASTOS MÍOS' : filtro === 'terceros' ? 'SOLO GASTOS DE TERCEROS' : 'GASTOS MÍOS Y DE TERCEROS';
+
+    const tarjetasTarget = S.tarjetas.filter(t => itemVisibleEnPeriodo(t) && (tarElegida === 'todas' || t.nombre === tarElegida));
+
+    let gTotalMio = 0, gTotalTerc = 0, gPerMio = 0, gPerTerc = 0;
+    const bloquesHtml = [];
+
+    tarjetasTarget.forEach(tar => {
+      const compras = S.movimientos.filter(m => m.tarjeta === tar.nombre && itemVisibleEnPeriodo(m)).map(m => {
+        const calc = calcCompraTdcEnPeriodo(m, tar);
+        if(!calc) return null;
+        return { tipo:'Compra', concepto:m.concepto, fecha:m.fecha, titular:m.incluir==='SI'?'mio':'terceros', total:m.monto, periodo:calc.pagoPeriodo, sub:`${S.modo==='SEMANAL'?'S':'Q'}${calc.quincenaActual}/${calc.nTotal}` };
+      }).filter(Boolean);
+
+      const msis = S.msis.filter(m => m.tarjeta === tar.nombre && itemVisibleEnPeriodo(m)).map(m => {
+        const st = estadoMsiEnPeriodo(m, tar);
+        if(st.estado !== 'activo' || !st.calc) return null;
+        return { tipo:'MSI', concepto:m.concepto, fecha:m.fechaCompra||'—', titular:m.incluir==='SI'?'mio':'terceros', total:st.calc.pagoMensual, periodo:st.calc.pagoQuincena, sub:`Mes ${st.calc.plazoActual}/${m.plazo} · ${S.modo==='SEMANAL'?'S':'Q'}${st.calc.quincenaActual}/${st.calc.nTotal}` };
+      }).filter(Boolean);
+
+      let items = [...compras, ...msis];
+      if(filtro === 'mio') items = items.filter(x => x.titular === 'mio');
+      else if(filtro === 'terceros') items = items.filter(x => x.titular === 'terceros');
+      if(!items.length) return;
+
+      const tMio = items.filter(x=>x.titular==='mio').reduce((a,x)=>a+x.total, 0);
+      const tTerc = items.filter(x=>x.titular==='terceros').reduce((a,x)=>a+x.total, 0);
+      const pMio = items.filter(x=>x.titular==='mio').reduce((a,x)=>a+x.periodo, 0);
+      const pTerc = items.filter(x=>x.titular==='terceros').reduce((a,x)=>a+x.periodo, 0);
+
+      gTotalMio += tMio; gTotalTerc += tTerc; gPerMio += pMio; gPerTerc += pTerc;
+
+      const rowsHtml = items.map(it => `
+        <tr>
+          <td><strong>${it.concepto}</strong><div class="sub">${it.tipo} · ${it.fecha} · ${it.sub}</div></td>
+          ${filtro==='ambos'?`<td><span class="tag ${it.titular==='mio'?'mio':'terc'}">${it.titular==='mio'?'Mío':'Tercero'}</span></td>`:''}
+          <td class="num">${mxn(it.total)}</td>
+          <td class="num bold">${mxn(it.periodo)}</td>
+        </tr>`).join('');
+
+      let totalsCard = '';
+      if(filtro === 'mio'){
+        totalsCard = `
+          <div class="t-row"><span>Total Mío (${tar.nombre}):</span><strong>${mxn(tMio)}</strong></div>
+          <div class="t-row hl"><span>Esta ${modoLbl} se paga (Mío):</span><strong>${mxn(pMio)}</strong></div>`;
+      } else if(filtro === 'terceros'){
+        totalsCard = `
+          <div class="t-row"><span>Total Terceros (${tar.nombre}):</span><strong>${mxn(tTerc)}</strong></div>
+          <div class="t-row hl"><span>Esta ${modoLbl} se paga (Terceros):</span><strong>${mxn(pTerc)}</strong></div>`;
+      } else {
+        totalsCard = `
+          <div class="t-row"><span>Total Mío:</span><strong>${mxn(tMio)}</strong></div>
+          <div class="t-row"><span>Total Terceros:</span><strong>${mxn(tTerc)}</strong></div>
+          <div class="t-row"><span>Esta ${modoLbl} se paga (Mío):</span><strong>${mxn(pMio)}</strong></div>
+          <div class="t-row"><span>Esta ${modoLbl} se paga (Terceros):</span><strong>${mxn(pTerc)}</strong></div>
+          <div class="t-row hl"><span>Total Tarjeta (${tar.nombre}) este periodo:</span><strong>${mxn(pMio + pTerc)}</strong></div>`;
+      }
+
+      bloquesHtml.push(`
+        <div class="card-block">
+          <div class="card-title">${tar.nombre} <span>Corte día ${tar.corte} · Pago ${tar.modo==='DÍA DEL MES'?'día '+tar.pago:tar.pago+' días tras corte'}</span></div>
+          <table>
+            <thead><tr><th>Concepto</th>${filtro==='ambos'?'<th>Titular</th>':''}<th class="num">Cargo / Mes</th><th class="num">Esta ${modoLbl}</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          <div class="totals-box">${totalsCard}</div>
+        </div>`);
+    });
+
+    if(!bloquesHtml.length){
+      alert('No hay cargos que coincidan con ese filtro en este periodo.');
+      return;
+    }
+
+    let globalBox = '';
+    if(filtro === 'mio'){
+      globalBox = `
+        <div class="g-row"><span>TOTAL MÍO (TODAS LAS TARJETAS):</span><strong>${mxn(gTotalMio)}</strong></div>
+        <div class="g-row grand"><span>TOTAL ${modoLblCap} (MÍO) EN ESTE PERIODO:</span><strong>${mxn(gPerMio)}</strong></div>`;
+    } else if(filtro === 'terceros'){
+      globalBox = `
+        <div class="g-row"><span>TOTAL TERCEROS (TODAS LAS TARJETAS):</span><strong>${mxn(gTotalTerc)}</strong></div>
+        <div class="g-row grand"><span>TOTAL ${modoLblCap} (TERCEROS) EN ESTE PERIODO:</span><strong>${mxn(gPerTerc)}</strong></div>`;
+    } else {
+      globalBox = `
+        <div class="g-row"><span>TOTAL MÍO (TODAS LAS TARJETAS):</span><strong>${mxn(gTotalMio)}</strong></div>
+        <div class="g-row"><span>TOTAL TERCEROS (TODAS LAS TARJETAS):</span><strong>${mxn(gTotalTerc)}</strong></div>
+        <div class="g-row"><span>TOTAL ${modoLblCap} (MÍO):</span><strong>${mxn(gPerMio)}</strong></div>
+        <div class="g-row"><span>TOTAL ${modoLblCap} (TERCEROS):</span><strong>${mxn(gPerTerc)}</strong></div>
+        <div class="g-row grand"><span>TOTAL DE TODAS LAS TARJETAS EN ESTE PERIODO:</span><strong>${mxn(gPerMio + gPerTerc)}</strong></div>`;
+    }
+
+    const pdfCss = `
+      .pdf-root{font-family:'Segoe UI',system-ui,sans-serif;color:#0F172A;background:#fff;padding:12px 14px;width:720px}
+      .top-bar{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0F172A;padding-bottom:10px;margin-bottom:14px}
+      .brand{font-size:18px;font-weight:800;letter-spacing:-.3px}.brand span{color:#2563EB}
+      .period{font-size:11px;font-weight:700;color:#1E293B;margin-top:4px}
+      .filter-badge{font-size:9.5px;font-weight:700;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:3px 9px;border-radius:16px;display:inline-block}
+      .card-block{border:1px solid #CBD5E1;border-radius:6px;margin-bottom:14px;overflow:hidden;page-break-inside:avoid}
+      .card-title{background:#0F172A;color:#fff;padding:8px 12px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+      .card-title span{font-size:10px;font-weight:400;opacity:.85}
+      table{width:100%;border-collapse:collapse;font-size:11px}
+      th{text-align:left;padding:6px 10px;background:#F8FAFC;color:#475569;font-size:9.5px;text-transform:uppercase;border-bottom:1px solid #E2E8F0}
+      td{padding:6px 10px;border-bottom:1px solid #F1F5F9;vertical-align:top}
+      .sub{font-size:9.5px;color:#64748B;margin-top:2px}
+      .num{text-align:right;font-family:Consolas,monospace;white-space:nowrap}
+      .bold{font-weight:700}
+      .tag{font-size:9.5px;font-weight:700;padding:2px 6px;border-radius:10px}
+      .tag.mio{background:#D1FAE5;color:#065F46}.tag.terc{background:#F1F5F9;color:#475569}
+      .totals-box{background:#F8FAFC;padding:8px 12px;border-top:1px solid #CBD5E1;font-size:11px}
+      .t-row{display:flex;justify-content:space-between;padding:2px 0;color:#334155}
+      .t-row.hl{border-top:1px dashed #94A3B8;margin-top:4px;padding-top:5px;font-size:12px;color:#0F172A}
+      .global-box{background:#0F172A;color:#fff;border-radius:6px;padding:12px 14px;margin-top:8px;page-break-inside:avoid}
+      .g-row{display:flex;justify-content:space-between;font-size:11px;padding:2px 0;color:#CBD5E1}
+      .g-row strong{font-family:Consolas,monospace;color:#fff}
+      .g-row.grand{border-top:1px solid #334155;margin-top:5px;padding-top:7px;font-size:13px;color:#38BDF8;font-weight:800}
+      .g-row.grand strong{color:#38BDF8}
+    `;
+
+    const bodyHtml = `
+      <div class="top-bar">
+        <div>
+          <div class="brand">Mis <span>Finanzas</span> — Voucher TDC</div>
+          <div class="period">${periodoTitulo}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="filter-badge">${filtroTitulo}</div>
+          <div style="font-size:9.5px;color:#64748B;margin-top:5px">Generado: ${new Date().toLocaleDateString('es-MX')}</div>
+        </div>
+      </div>
+      ${bloquesHtml.join('')}
+      <div class="global-box">${globalBox}</div>
+    `;
+
+    const safeLbl = (p.lbl || todayStr()).replace(/[^a-zA-Z0-9_-]+/g, '-');
+    const safeTar = tarElegida === 'todas' ? 'Todas' : tarElegida.replace(/[^a-zA-Z0-9_-]+/g, '-');
+    const filename = `Voucher-TDC-${safeTar}-${safeLbl}.pdf`;
+
+    await _descargarPdfDesdeHtml(bodyHtml, pdfCss, filename, 'btn-gen-pdf-tdc');
+    closeModal('m-pdf-tdc');
+  };
+
+  window.generarPdfAho = async function(){
+    const target = id('pdf-aho-ap')?.value || 'todos';
+    const aps = getApartados().filter(a => target === 'todos' || a.id === target);
+    if(!aps.length){ alert('Sin apartados para exportar.'); return; }
+
+    let granTotal = 0;
+    const blocks = aps.map(ap => {
+      const acum = calcAcumuladoApartadoHastaPeriodo(ap, S.periodoIdx);
+      granTotal += acum;
+      const rows = (ap.aportes || []).map(a => `
+        <tr><td>${a.fecha||'—'}</td><td>${a.periodoLbl||'—'}</td><td>${a.nota||'Aporte manual'}</td><td class="num">+${mxn(a.monto)}</td></tr>`).join('');
+      return `<div class="block">
+        <div class="b-hdr"><strong>${ap.nombre}</strong><span>Total acumulado: ${mxn(acum)}</span></div>
+        ${rows ? `<table><thead><tr><th>Fecha</th><th>Periodo</th><th>Nota</th><th class="num">Monto</th></tr></thead><tbody>${rows}</tbody></table>`
+               : `<div style="padding:10px 12px;font-size:11px;color:#64748B">Sin aportes manuales registrados${ap.modo==='auto'?' (modo automático activo)':''}.</div>`}
+      </div>`;
+    }).join('');
+
+    const pdfCss = `
+      .pdf-root{font-family:'Segoe UI',system-ui,sans-serif;color:#0F172A;background:#fff;padding:12px 14px;width:720px}
+      .top{border-bottom:2px solid #0F172A;padding-bottom:10px;margin-bottom:14px}
+      .block{border:1px solid #CBD5E1;border-radius:6px;margin-bottom:14px;overflow:hidden;page-break-inside:avoid}
+      .b-hdr{background:#0F172A;color:#fff;padding:8px 12px;display:flex;justify-content:space-between;font-size:12px}
+      table{width:100%;border-collapse:collapse;font-size:11px}
+      th{text-align:left;padding:6px 10px;background:#F8FAFC;color:#475569;font-size:9.5px;text-transform:uppercase;border-bottom:1px solid #E2E8F0}
+      td{padding:6px 10px;border-bottom:1px solid #F1F5F9}
+      .num{text-align:right;font-family:Consolas,monospace;font-weight:700;color:#059669;white-space:nowrap}
+      .grand{background:#064E3B;color:#fff;padding:12px 14px;border-radius:6px;display:flex;justify-content:space-between;font-size:13px;font-weight:700;page-break-inside:avoid}
+    `;
+
+    const bodyHtml = `
+      <div class="top">
+        <div style="font-size:18px;font-weight:800">Mis <span style="color:#059669">Finanzas</span> — Reporte de Ahorro</div>
+        <div style="font-size:10.5px;color:#64748B;margin-top:4px">Apartados acumulados al ${new Date().toLocaleDateString('es-MX')}</div>
+      </div>
+      ${blocks}
+      <div class="grand"><span>TOTAL AHORRO ACUMULADO</span><span style="font-family:Consolas,monospace">${mxn(granTotal)}</span></div>
+    `;
+
+    const filename = `Reporte-Ahorro-${todayStr()}.pdf`;
+    await _descargarPdfDesdeHtml(bodyHtml, pdfCss, filename, 'btn-gen-pdf-aho');
+    closeModal('m-pdf-aho');
+  };
+
 })();

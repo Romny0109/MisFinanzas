@@ -5,70 +5,107 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0F1117">
-<title>Mis Finanzas</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💰</text></svg>">
+<meta name="theme-color" content="#0A1F18">
+<title>Woltrol — Control Financiero</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230A1F18'/><text x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-size='58' font-weight='800' fill='%2300F59B' font-family='monospace'>W</text></svg>">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/main.css?v=4.2">
+<link rel="stylesheet" href="css/main.css?v=5.0">
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
 <body>
 <!-- ══ SPLASH INICIAL ══ -->
-<div id="splash-init" style="position:fixed;inset:0;background:var(--bg);z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-family:'DM Sans',system-ui,sans-serif"><div style="font-size:22px;font-weight:800;color:var(--text)">Mis <span style="color:var(--blue)">Finanzas</span></div><div style="width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite"></div></div>
-<!-- ══ PANTALLA DE LOGIN ══ -->
+<div id="splash-init" style="position:fixed;inset:0;background:var(--bg);z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-family:'DM Sans',system-ui,sans-serif"><div style="font-size:22px;font-weight:800;color:var(--text)"><span style="color:var(--green);font-family:'Silkscreen',monospace">Woltrol</span></div><div style="width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite"></div></div>
+<!-- ══ PANTALLA DE LOGIN / REGISTRO / OTP / MIGRACIÓN ══ -->
 <div id="login-screen" style="
   display:none;position:fixed;inset:0;
   background:var(--bg);z-index:9999;
   flex-direction:column;align-items:center;justify-content:center;
-  font-family:'DM Sans',system-ui,sans-serif;
+  font-family:'DM Sans',system-ui,sans-serif;padding:16px;overflow-y:auto;
 ">
   <div style="
     background:var(--bg2);border:1px solid var(--border);border-radius:20px;
-    padding:48px 40px;max-width:380px;width:90%;text-align:center;
+    padding:36px 32px;max-width:400px;width:100%;text-align:center;
+    box-shadow:0 16px 40px rgba(0,0,0,.35);
   ">
-    <div style="font-size:36px;margin-bottom:12px;font-weight:800;color:var(--blue)">MF</div>
-    <div style="font-size:24px;font-weight:800;color:var(--text);margin-bottom:4px">Mis Finanzas</div>
-    <div style="font-size:13px;color:var(--text3);margin-bottom:28px">Inicia sesión para continuar</div>
+    <div style="font-family:'Silkscreen',monospace;font-size:28px;font-weight:700;color:var(--green);letter-spacing:1px;margin-bottom:2px">Woltrol</div>
+    <div style="font-size:11px;letter-spacing:2px;color:var(--text2);text-transform:uppercase;margin-bottom:22px">Control Financiero</div>
 
-    <div style="text-align:left;margin-bottom:12px">
-      <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px">Usuario</label>
-      <input id="login-user" type="text" placeholder="tu usuario" autocomplete="username" style="
-        width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--border);
-        background:var(--bg3);color:var(--text);font-family:'DM Sans',system-ui;
-        font-size:14px;margin-top:4px;outline:none;
-      ">
+    <!-- Pestañas Login / Registro -->
+    <div id="auth-tabs" style="display:flex;gap:6px;background:var(--bg3);padding:4px;border-radius:10px;border:1px solid var(--border);margin-bottom:20px">
+      <button type="button" id="tab-auth-login" onclick="switchAuthTab('login')" style="flex:1;padding:8px;border:none;border-radius:7px;background:var(--green);color:#0A1F18;font-weight:700;font-size:13px;cursor:pointer;font-family:var(--font)">Iniciar sesión</button>
+      <button type="button" id="tab-auth-reg" onclick="switchAuthTab('register')" style="flex:1;padding:8px;border:none;border-radius:7px;background:transparent;color:var(--text2);font-weight:600;font-size:13px;cursor:pointer;font-family:var(--font)">Crear cuenta</button>
     </div>
-    <div style="text-align:left;margin-bottom:20px">
-      <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px">Contraseña</label>
-      <div style="position:relative">
-        <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password" style="
-          width:100%;padding:11px 40px 11px 14px;border-radius:10px;border:1px solid var(--border);
-          background:var(--bg3);color:var(--text);font-family:'DM Sans',system-ui;
-          font-size:14px;margin-top:4px;outline:none;
-        " onkeydown="if(event.key==='Enter')loginLocal()">
-        <button type="button" id="login-eye" onclick="togglePass('login-pass','login-eye')" aria-label="Ver/Ocultar contraseña" style="
-          position:absolute;right:10px;top:50%;transform:translateY(-50%);
-          background:none;border:none;cursor:pointer;
-          padding:4px 6px;color:var(--text2);
-          display:flex;align-items:center;justify-content:center;
-        "><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
+
+    <!-- VISTA: LOGIN -->
+    <div id="auth-view-login">
+      <div style="text-align:left;margin-bottom:12px">
+        <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase">Correo electrónico</label>
+        <input id="login-user" type="email" placeholder="tu@correo.com" autocomplete="email" class="fi" style="margin-top:4px">
+      </div>
+      <div style="text-align:left;margin-bottom:18px">
+        <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase">Contraseña</label>
+        <div style="position:relative">
+          <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password" class="fi" style="margin-top:4px;padding-right:40px" onkeydown="if(event.key==='Enter')loginLocal()">
+          <button type="button" id="login-eye" onclick="togglePass('login-pass','login-eye')" aria-label="Ver/Ocultar contraseña" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;padding:4px 6px;color:var(--text2);display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+      </div>
+      <button id="btn-login-submit" onclick="loginLocal()" class="btn btn-p" style="width:100%;justify-content:center;background:var(--green);color:#0A1F18;font-weight:700;padding:12px">Iniciar sesión</button>
+      <button type="button" onclick="abrirRecuperarPass()" style="background:none;border:none;color:var(--blue);font-size:12px;font-weight:600;margin-top:14px;cursor:pointer;font-family:var(--font)">¿Olvidaste tu contraseña?</button>
+    </div>
+
+    <!-- VISTA: REGISTRO -->
+    <div id="auth-view-register" style="display:none">
+      <div style="text-align:left;margin-bottom:10px">
+        <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase">Nombre</label>
+        <input id="reg-nombre" type="text" placeholder="Tu nombre" class="fi" style="margin-top:4px">
+      </div>
+      <div style="text-align:left;margin-bottom:10px">
+        <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase">Correo electrónico</label>
+        <input id="reg-email" type="email" placeholder="tu@correo.com" class="fi" style="margin-top:4px">
+      </div>
+      <div style="text-align:left;margin-bottom:16px">
+        <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase">Contraseña (mín. 6 caracteres)</label>
+        <input id="reg-pass" type="password" placeholder="••••••••" class="fi" style="margin-top:4px" onkeydown="if(event.key==='Enter')registrarCuenta()">
+      </div>
+      <button id="btn-reg-submit" onclick="registrarCuenta()" class="btn btn-p" style="width:100%;justify-content:center;background:var(--green);color:#0A1F18;font-weight:700;padding:12px">Enviar código de verificación</button>
+    </div>
+
+    <!-- VISTA: VERIFICAR OTP (6 DÍGITOS) -->
+    <div id="auth-view-otp" style="display:none">
+      <div style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.5">
+        Enviamos un código de 6 dígitos a <strong id="otp-email-lbl" style="color:var(--text)"></strong>.
+      </div>
+      <input id="otp-code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" class="fi" style="text-align:center;font-size:24px;letter-spacing:8px;font-family:var(--mono);font-weight:700;margin-bottom:14px" onkeydown="if(event.key==='Enter')verificarOtp()">
+      <button id="btn-otp-submit" onclick="verificarOtp()" class="btn btn-p" style="width:100%;justify-content:center;background:var(--green);color:#0A1F18;font-weight:700;padding:12px">Verificar y entrar</button>
+      <div style="display:flex;justify-content:space-between;margin-top:12px">
+        <button type="button" onclick="reenviarOtp()" style="background:none;border:none;color:var(--blue);font-size:12px;cursor:pointer">Reenviar código</button>
+        <button type="button" onclick="switchAuthTab('login')" style="background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer">Volver</button>
       </div>
     </div>
-    <div id="login-error" style="display:none;font-size:12px;color:var(--red);margin-bottom:12px;text-align:left"></div>
-    <button onclick="loginLocal()" style="
-      width:100%;padding:12px 20px;border-radius:10px;border:none;
-      background:var(--blue);color:#fff;font-family:'DM Sans',system-ui;
-      font-size:14px;font-weight:600;cursor:pointer;transition:opacity .2s;
-    " onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">
-      Iniciar sesión
-    </button>
 
-    <button type="button" onclick="abrirRecuperarPass()" style="background:none;border:none;color:var(--blue);font-size:12px;font-weight:600;margin-top:14px;cursor:pointer;font-family:var(--font)">
-      ¿Olvidaste tu contraseña?
-    </button>
-    <div style="margin-top:14px;font-size:11px;color:var(--text3);line-height:1.5">
-      Tus datos se sincronizan de forma segura en la nube.
+    <!-- VISTA: MIGRAR CUENTA ANTERIOR -->
+    <div id="auth-view-migrate" style="display:none">
+      <div style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.5">
+        ¿Ya tenías datos en Mis Finanzas? Ingresa tu usuario y contraseña anteriores para vincular todo a tu cuenta nueva de Woltrol.
+      </div>
+      <div style="text-align:left;margin-bottom:10px">
+        <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase">Usuario anterior</label>
+        <input id="mig-user" type="text" placeholder="tu_usuario" class="fi" style="margin-top:4px">
+      </div>
+      <div style="text-align:left;margin-bottom:14px">
+        <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase">Contraseña anterior</label>
+        <input id="mig-pass" type="password" placeholder="••••••••" class="fi" style="margin-top:4px" onkeydown="if(event.key==='Enter')ejecutarMigracionLegacy()">
+      </div>
+      <button id="btn-mig-submit" onclick="ejecutarMigracionLegacy()" class="btn btn-p" style="width:100%;justify-content:center;background:var(--blue);color:#0A1F18;font-weight:700;padding:12px">Migrar mis datos</button>
+      <button type="button" onclick="omitirMigracion()" style="background:none;border:none;color:var(--text3);font-size:12px;margin-top:12px;cursor:pointer">Soy usuario nuevo, entrar directo →</button>
+    </div>
+
+    <div id="login-error" style="display:none;font-size:12px;color:var(--red);margin-top:12px;text-align:left;line-height:1.4"></div>
+    <div id="login-ok" style="display:none;font-size:12px;color:var(--green);margin-top:12px;text-align:left;line-height:1.4"></div>
+
+    <div style="margin-top:18px;font-size:11px;color:var(--text3)">
+      Tus datos están protegidos con cifrado y RLS en la nube.
     </div>
   </div>
 </div>
@@ -78,7 +115,7 @@
 <div class="desktop-wrapper">
 <!-- ── SIDEBAR (solo desktop) ── -->
 <div class="sidebar" id="sidebar">
-  <div class="sb-logo">Mis <span>Finanzas</span></div>
+  <div class="sb-logo"><span style="color:var(--green)">Woltrol</span></div>
   <div class="sb-date" id="sb-date">—</div>
   <button id="notif-btn-sb" onclick="abrirNotificaciones()" title="Notificaciones" class="sb-notif-btn">
     <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
@@ -150,7 +187,7 @@
 <div class="main-content">
   <div class="hdr">
     <div class="hdr-top">
-      <div class="hdr-title">Mis <span>Finanzas</span></div>
+      <div class="hdr-title"><span style="color:var(--green)">Woltrol</span></div>
       <div style="display:flex;align-items:center;gap:6px">
         <div class="hdr-date" id="hdr-date">—</div>
         <button id="notif-btn" onclick="abrirNotificaciones()" title="Notificaciones" style="position:relative;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);cursor:pointer;font-size:16px">
@@ -882,9 +919,10 @@
       <div style="font-size:14px;color:var(--text2);margin-bottom:10px">Paso 1 de 4</div>
       <div class="fl" style="margin-bottom:6px">Aspecto de la app</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+        <button class="btn onb-theme" data-theme="clasico" onclick="onbTheme('clasico')">🐺 Clásico (Woltrol)</button>
+        <button class="btn onb-theme" data-theme="finance" onclick="onbTheme('finance')">💼 Finance</button>
         <button class="btn onb-theme" data-theme="oscuro" onclick="onbTheme('oscuro')">🌙 Oscuro</button>
         <button class="btn onb-theme" data-theme="claro" onclick="onbTheme('claro')">☀️ Claro</button>
-        <button class="btn onb-theme" data-theme="clasico" onclick="onbTheme('clasico')">📘 Clásico</button>
         <button class="btn onb-theme" data-theme="retro" onclick="onbTheme('retro')">🕹️ Retro 8-Bit</button>
       </div>
       <div class="m-footer">
@@ -1008,7 +1046,8 @@
       <div class="cfg-section-body" style="display:none">
         <div class="frow"><div class="fg"><div class="fl">Tema</div>
           <select class="fi" id="cfg-tema">
-            <option value="clasico">Clásico</option>
+            <option value="clasico">Clásico (Woltrol)</option>
+            <option value="finance">Finance (Anterior)</option>
             <option value="oscuro">Oscuro profundo</option>
             <option value="claro">Claro</option>
             <option value="retro">Retro 8-Bit</option>
@@ -1469,7 +1508,7 @@
     <div id="rec-msg" style="display:none;font-size:12px;margin-bottom:10px;line-height:1.4"></div>
     <div class="m-footer">
       <button class="btn btn-g" style="flex:1" onclick="closeModal('m-recuperar')">Cerrar</button>
-      <button class="btn btn-p" style="flex:2" onclick="procesarRecuperacion()">Buscar cuenta</button>
+      <button class="btn btn-p" style="flex:2" onclick="procesarRecuperacion()">Enviar enlace</button>
     </div>
   </div>
 </div>
@@ -1575,8 +1614,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="js/main.js?v=4.2"></script>
-<script src="js/auth.js?v=4.2"></script>
-<script src="js/v4.js?v=4.2"></script>
+<script src="js/main.js?v=5.0"></script>
+<script src="js/auth.js?v=5.0"></script>
+<script src="js/v4.js?v=5.0"></script>
 </body>
 </html>

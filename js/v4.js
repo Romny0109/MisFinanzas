@@ -5,16 +5,17 @@
 (function(){
   'use strict';
 
-  // ── 1. TEMA RETRO 8-BIT ────────────────────────────────────────────────
+  // ── 1. TEMAS (CLÁSICO WOLTROL, FINANCE, OSCURO, CLARO, RETRO) ──────────
   const _v3AplicarTema = window.aplicarTema;
   window.aplicarTema = function(tema){
-    document.body.classList.remove('theme-oscuro','theme-claro','theme-retro');
+    document.body.classList.remove('theme-oscuro','theme-claro','theme-retro','theme-finance');
     if(tema === 'oscuro') document.body.classList.add('theme-oscuro');
     else if(tema === 'claro') document.body.classList.add('theme-claro');
     else if(tema === 'retro') document.body.classList.add('theme-retro');
+    else if(tema === 'finance') document.body.classList.add('theme-finance');
     const metaTC = document.querySelector('meta[name="theme-color"]');
     if(metaTC){
-      const colors = { clasico:'#0F1117', oscuro:'#000000', claro:'#F4F6F9', retro:'#090A1A' };
+      const colors = { clasico:'#0A1F18', finance:'#0F1117', oscuro:'#000000', claro:'#F4F6F9', retro:'#090A1A' };
       metaTC.content = colors[tema] || colors.clasico;
     }
   };
@@ -1024,7 +1025,7 @@
       <div class="sheet">
         <div class="top-bar">
           <div>
-            <div class="brand">Mis <span>Finanzas</span> — Voucher TDC</div>
+            <div class="brand"><span>Woltrol</span> — Voucher TDC</div>
             <div class="period">${periodoTitulo}</div>
           </div>
           <div style="text-align:right">
@@ -1375,7 +1376,7 @@
       </div>
       <div class="sheet">
         <div class="top">
-          <div><div style="font-size:20px;font-weight:800">Mis <span style="color:#059669">Finanzas</span> — Reporte de Ahorro</div><div style="font-size:11px;color:#64748B;margin-top:4px">Apartados acumulados al ${new Date().toLocaleDateString('es-MX')}</div></div>
+          <div><div style="font-size:20px;font-weight:800"><span style="color:#059669">Woltrol</span> — Reporte de Ahorro</div><div style="font-size:11px;color:#64748B;margin-top:4px">Apartados acumulados al ${new Date().toLocaleDateString('es-MX')}</div></div>
         </div>
         ${blocks}
         <div class="grand"><span>TOTAL AHORRO ACUMULADO</span><span style="font-family:Consolas,monospace">${mxn(granTotal)}</span></div>
@@ -1679,7 +1680,7 @@
     const bodyHtml = `
       <div class="top-bar">
         <div>
-          <div class="brand">Mis <span>Finanzas</span> — Voucher TDC</div>
+          <div class="brand"><span>Woltrol</span> — Voucher TDC</div>
           <div class="period">${periodoTitulo}</div>
         </div>
         <div style="text-align:right">
@@ -1731,7 +1732,7 @@
 
     const bodyHtml = `
       <div class="top">
-        <div style="font-size:18px;font-weight:800">Mis <span style="color:#059669">Finanzas</span> — Reporte de Ahorro</div>
+        <div style="font-size:18px;font-weight:800"><span style="color:#059669">Woltrol</span> — Reporte de Ahorro</div>
         <div style="font-size:10.5px;color:#64748B;margin-top:4px">Apartados acumulados al ${new Date().toLocaleDateString('es-MX')}</div>
       </div>
       ${blocks}

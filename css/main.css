@@ -1,24 +1,40 @@
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+/* ── TEMA CLÁSICO (WOLTROL 8-BIT WOLF) ───────────── */
 :root{
+  --bg:#0A1F18;--bg2:#0F2920;--bg3:#15362B;--bg4:#1C4537;
+  --card:var(--bg2);--card2:var(--bg3);
+  --border:#1E4D3E;--border2:#2A6B56;
+  --text:#ECFDF5;--text2:#86B8A6;--text3:#4E806E;
+  --blue:#00D2FF;--blue-d:#083344;--blue-l:#CFFAFE;
+  --green:#00F59B;--green-d:#064E3B;--green-l:#D1FAE5;
+  --red:#F87171;--red-d:#7F1D1D;--red-l:#FEE2E2;
+  --amber:#FBBF24;--amber-d:#78350F;--amber-l:#FEF3C7;
+  --purple:#A78BFA;--purple-d:#3B0764;--purple-l:#EDE9FE;
+  --teal:#00F59B;--teal-d:#064E3B;--teal-l:#CCFBF1;
+  --in-bg:#0C241C;--in-border:#235948;
+  --r:12px;--rs:8px;--rl:16px;
+  --font:'DM Sans',system-ui,sans-serif;
+  --mono:'DM Mono',monospace;
+  /* Sidebar/desktop vars */
+  --sb-bg:#071712;--sb-border:#163B2F;--sb-text:#74A896;
+  --sb-hover:#0F2B22;--sb-active:#163B2F;--sb-text-h:#D1FAE5;
+  --disp-g1:#0D2E23;--disp-g2:#09353B;--disp-border:rgba(0,245,155,.28);
+  --modal-bg:var(--bg2);--overlay-bg:rgba(0,0,0,.72);
+}
+
+/* ── TEMA FINANCE (CLÁSICO ANTERIOR) ─────────────── */
+body.theme-finance{
   --bg:#0F1117;--bg2:#161B27;--bg3:#1E2535;--bg4:#252D3D;
   --card:var(--bg2);--card2:var(--bg3);
   --border:#2A3347;--border2:#3A4560;
   --text:#F0F4FF;--text2:#8899BB;--text3:#5A6880;
   --blue:#4F8EF7;--blue-d:#1A3A8A;--blue-l:#DBEAFE;
   --green:#34D399;--green-d:#064E3B;--green-l:#D1FAE5;
-  --red:#F87171;--red-d:#7F1D1D;--red-l:#FEE2E2;
-  --amber:#FBBF24;--amber-d:#78350F;--amber-l:#FEF3C7;
-  --purple:#A78BFA;--purple-d:#3B0764;--purple-l:#EDE9FE;
   --teal:#2DD4BF;--teal-d:#134E4A;--teal-l:#CCFBF1;
   --in-bg:#1A2235;--in-border:#3A4560;
-  --r:12px;--rs:8px;--rl:16px;
-  --font:'DM Sans',system-ui,sans-serif;
-  --mono:'DM Mono',monospace;
-  /* Sidebar/desktop vars */
   --sb-bg:#131920;--sb-border:#253550;--sb-text:#6B7FA0;
   --sb-hover:#1A2535;--sb-active:#1E2B3C;--sb-text-h:#C0CFDF;
   --disp-g1:#0F2459;--disp-g2:#0F2878;--disp-border:rgba(79,142,247,.22);
-  --modal-bg:var(--bg2);--overlay-bg:rgba(0,0,0,.7);
 }
 
 /* ── TEMA OSCURO ─────────────────────────────────── */

@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════
-// WOLTROL — SUPABASE AUTH + OTP + MIGRACIÓN LEGACY
+// WOLTROL — SUPABASE AUTH + OTP + MIGRACIÓN AUTOMÁTICA
 // ═══════════════════════════════════════════════════════
 const SUPA_URL = 'https://hfoytfqtbuwnsxuiydgt.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhmb3l0ZnF0YnV3bnN4dWl5ZGd0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1MDQ1OTksImV4cCI6MjA5MDA4MDU5OX0.NKrKIW0Bl8rxZSCQDWhTzrV580ycYBtMbyACq2Y_e3U';
@@ -8,8 +8,8 @@ const supa = supabase.createClient(SUPA_URL, SUPA_KEY);
 let UID = null;
 let CURRENT_USER = null;
 let _pendingOtpEmail = '';
+let _pendingLegacy = null; // { username, pass, nombre }
 
-// Bloqueo básico de correos temporales / desechables
 const DOMINIOS_BLOQUEADOS = [
   'tempmail.com','10minutemail.com','guerrillamail.com','yopmail.com',
   'mailinator.com','trashmail.com','sharklasers.com','getnada.com',
@@ -44,30 +44,85 @@ window.switchAuthTab = function(tab){
   }
 };
 
-// ── LOGIN CON SUPABASE AUTH ──────────────────────────────
+// ── LOGIN INTELIGENTE (SOPORTA CORREO Y USUARIO ANTERIOR) ──
 window.loginLocal = async function(){
-  const email = (id('login-user')?.value || '').trim().toLowerCase();
+  const ident = (id('login-user')?.value || '').trim().toLowerCase();
   const password = id('login-pass')?.value || '';
-  if(!email || !password){ _setAuthMsg('Ingresa tu correo y contraseña.'); return; }
-  _setAuthMsg('', 'Iniciando sesión...');
+  if(!ident || !password){ _setAuthMsg('Ingresa tu correo (o usuario) y contraseña.'); return; }
 
-  const { data, error } = await supa.auth.signInWithPassword({ email, password });
-  if(error){
-    if(error.message && error.message.toLowerCase().includes('email not confirmed')){
-      _pendingOtpEmail = email;
-      if(id('otp-email-lbl')) id('otp-email-lbl').textContent = email;
+  _setAuthMsg('', 'Verificando...');
+  _pendingLegacy = null;
+
+  // 1) Si tiene @, intentar login normal con Supabase Auth
+  if(ident.includes('@')){
+    const { data, error } = await supa.auth.signInWithPassword({ email: ident, password });
+    if(!error && data.session){
+      await resolverUsuarioYEntrar(data.session);
+      return;
+    }
+    if(error && error.message && error.message.toLowerCase().includes('email not confirmed')){
+      _pendingOtpEmail = ident;
+      if(id('otp-email-lbl')) id('otp-email-lbl').textContent = ident;
       switchAuthTab('otp');
-      _setAuthMsg('Tu correo aún no está verificado. Ingresa el código o reenvíalo.');
+      _setAuthMsg('Tu correo aún no está verificado. Ingresa el código de 6 dígitos o reenvíalo.');
       return;
     }
     _setAuthMsg('Correo o contraseña incorrectos.');
     return;
   }
-  await resolverUsuarioYEntrar(data.session, false);
+
+  // 2) Si NO tiene @, es un usuario anterior (ej. atorres) → verificar automáticamente
+  const { data: leg, error: legErr } = await supa.rpc('verificar_usuario_legacy', {
+    p_username: ident,
+    p_pass: password
+  });
+
+  if(legErr){
+    _setAuthMsg('Error al verificar usuario. Intenta de nuevo.');
+    return;
+  }
+  if(!leg || !leg.ok){
+    _setAuthMsg((leg && leg.error) || 'Usuario o contraseña incorrectos.');
+    return;
+  }
+
+  // ¡Usuario anterior válido! Pedirle SOLO su correo para migrar automáticamente
+  _pendingLegacy = { username: ident, pass: password, nombre: leg.nombre || ident };
+  if(id('mig-hola-lbl')) id('mig-hola-lbl').textContent = `¡Hola, ${_pendingLegacy.nombre}! Actualizamos Woltrol`;
+  if(id('mig-email')) id('mig-email').value = '';
+  switchAuthTab('migrate');
 };
 
-// ── REGISTRO + ENVÍO DE OTP ──────────────────────────────
+// ── PASO 2 DE MIGRACIÓN AUTOMÁTICA: ENVIAR OTP AL CORREO ──
+window.iniciarMigracionConCorreo = async function(){
+  if(!_pendingLegacy){ switchAuthTab('login'); return; }
+  const email = (id('mig-email')?.value || '').trim().toLowerCase();
+  if(!email || !email.includes('@')){ _setAuthMsg('Ingresa un correo electrónico válido.'); return; }
+  if(_esCorreoTemporal(email)){ _setAuthMsg('No se permiten correos temporales. Usa un correo personal real.'); return; }
+
+  _setAuthMsg('', 'Enviando código de 6 dígitos...');
+  // Usamos su misma contraseña anterior (mínimo 6 caracteres)
+  const passParaAuth = _pendingLegacy.pass.length >= 6 ? _pendingLegacy.pass : (_pendingLegacy.pass + '000000').slice(0, 6);
+  const { error } = await supa.auth.signUp({
+    email,
+    password: passParaAuth,
+    options: { data: { nombre: _pendingLegacy.nombre } }
+  });
+  if(error){
+    _setAuthMsg(error.message || 'No se pudo enviar el código. Verifica que el correo no esté ya registrado.');
+    return;
+  }
+
+  _pendingOtpEmail = email;
+  if(id('otp-email-lbl')) id('otp-email-lbl').textContent = email;
+  if(id('otp-code')) id('otp-code').value = '';
+  switchAuthTab('otp');
+  _setAuthMsg('', '¡Código enviado! Revisa tu correo e ingrésalo abajo.');
+};
+
+// ── REGISTRO NUEVO + ENVÍO DE OTP ────────────────────────
 window.registrarCuenta = async function(){
+  _pendingLegacy = null;
   const nombre = (id('reg-nombre')?.value || '').trim();
   const email = (id('reg-email')?.value || '').trim().toLowerCase();
   const password = id('reg-pass')?.value || '';
@@ -90,7 +145,7 @@ window.registrarCuenta = async function(){
   _setAuthMsg('', '¡Código enviado! Revisa tu bandeja de entrada o spam.');
 };
 
-// ── VERIFICAR OTP DE 6 DÍGITOS ───────────────────────────
+// ── VERIFICAR OTP DE 6 DÍGITOS (Y MIGRAR SOLO SI ES LEGACY) ─
 window.verificarOtp = async function(){
   const token = (id('otp-code')?.value || '').trim();
   if(token.length !== 6){ _setAuthMsg('Ingresa el código completo de 6 dígitos.'); return; }
@@ -103,11 +158,25 @@ window.verificarOtp = async function(){
   });
   if(error){ _setAuthMsg('Código inválido o expirado. Intenta de nuevo.'); return; }
 
-  const nom = (id('reg-nombre')?.value || '').trim();
-  if(nom && data.user){
-    await supa.from('perfiles').update({ nombre: nom }).eq('id', data.user.id);
+  // Si venía de un usuario anterior, migrar sus datos automáticamente en segundo plano
+  if(_pendingLegacy){
+    _setAuthMsg('', '¡Código correcto! Transfiriendo tus datos...');
+    const { data: migRes, error: migErr } = await supa.rpc('migrar_usuario_legacy', {
+      p_username: _pendingLegacy.username,
+      p_pass: _pendingLegacy.pass
+    });
+    _pendingLegacy = null;
+    if(migErr || (migRes && !migRes.ok)){
+      console.warn('Auto-migración warning:', migErr || migRes);
+    }
+  } else {
+    const nom = (id('reg-nombre')?.value || '').trim();
+    if(nom && data.user){
+      await supa.from('perfiles').update({ nombre: nom }).eq('id', data.user.id);
+    }
   }
-  await resolverUsuarioYEntrar(data.session, true);
+
+  await resolverUsuarioYEntrar(data.session);
 };
 
 window.reenviarOtp = async function(){
@@ -118,30 +187,8 @@ window.reenviarOtp = async function(){
   else _setAuthMsg('', 'Nuevo código enviado a ' + _pendingOtpEmail);
 };
 
-// ── MIGRACIÓN DE CUENTA LEGACY ───────────────────────────
-window.ejecutarMigracionLegacy = async function(){
-  const p_username = (id('mig-user')?.value || '').trim();
-  const p_pass = id('mig-pass')?.value || '';
-  if(!p_username || !p_pass){ _setAuthMsg('Ingresa tu usuario y contraseña anteriores.'); return; }
-
-  _setAuthMsg('', 'Migrando tus datos...');
-  const { data, error } = await supa.rpc('migrar_usuario_legacy', { p_username, p_pass });
-  if(error || !data || !data.ok){
-    _setAuthMsg((data && data.error) || (error && error.message) || 'No se pudo migrar la cuenta.');
-    return;
-  }
-  _setAuthMsg('', '¡Datos migrados con éxito! Entrando...');
-  const { data: sessData } = await supa.auth.getSession();
-  await resolverUsuarioYEntrar(sessData.session, false);
-};
-
-window.omitirMigracion = async function(){
-  const { data: sessData } = await supa.auth.getSession();
-  await resolverUsuarioYEntrar(sessData.session, false, true);
-};
-
 // ── RESOLVER SESIÓN Y ENTRAR A LA APP ────────────────────
-async function resolverUsuarioYEntrar(session, recienRegistrado=false, omitirMig=false){
+async function resolverUsuarioYEntrar(session){
   if(!session || !session.user){ mostrarPantallaLogin(); return; }
   const authUser = session.user;
 
@@ -150,11 +197,6 @@ async function resolverUsuarioYEntrar(session, recienRegistrado=false, omitirMig
     .select('id,username,nombre,apellido,rol,nacimiento')
     .eq('auth_id', authUser.id)
     .maybeSingle();
-
-  if(recienRegistrado && !legacyUser && !omitirMig){
-    switchAuthTab('migrate');
-    return;
-  }
 
   const { data: perfil } = await supa
     .from('perfiles')
@@ -402,7 +444,7 @@ window.procesarRecuperacion = async function(){
 (async function init(){
   const { data: { session } } = await supa.auth.getSession();
   if(session){
-    await resolverUsuarioYEntrar(session, false);
+    await resolverUsuarioYEntrar(session);
   } else {
     aplicarTema('clasico');
     mostrarPantallaLogin();

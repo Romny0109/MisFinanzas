@@ -926,7 +926,7 @@ window.procesarRecuperacion = async function(){
 // ── AUTO-ACTUALIZACIÓN DE VERSIÓN SIN CACHÉ TRABADA ──────
 (async function checkWoltrolAppVersion(){
   try {
-    const CLIENT_VER = '9.6';
+    const CLIENT_VER = '9.7';
     const { data } = await supa.from('admin_config_precios').select('app_version').eq('id', 1).maybeSingle();
     const serverVer = data && data.app_version ? String(data.app_version) : CLIENT_VER;
     const savedVer = localStorage.getItem('woltrol_client_ver');

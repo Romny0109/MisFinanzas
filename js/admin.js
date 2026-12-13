@@ -1006,12 +1006,13 @@
   };
 
 
-  // ── WOLTROL v9.6: ANALÍTICA VISUAL (PICOS, PASTEL, VS MES/AÑO ANTERIOR), REPORTES MENSUALES EN FILA Y PDF MÓVIL/PC ──
+  // ── WOLTROL v9.7: HISTÓRICO DE PROMOS USADAS/DETENIDAS, PASTEL DE GANANCIA POR PROMO, FILTRO POR MES Y PDF SIN HOJA EN BLANCO ──
   const MESES_LARGO = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   const MESES_CORTO = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
   let _selMesFin = '';
   let _selMesUsr = '';
   let _admHistMensual = [];
+  let _admPromosHist = [];
 
   function _mesKeyFromDate(d){
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
@@ -1077,6 +1078,9 @@
     (_admHistMensual || []).forEach(h => {
       if(h.mes_key) keys.add(h.mes_key);
     });
+    (_admPromosHist || []).forEach(h => {
+      if(h.mes_key) keys.add(h.mes_key);
+    });
     return Array.from(keys).sort().reverse();
   }
 
@@ -1111,6 +1115,84 @@
       neta: netoMes - gasMes
     };
   }
+
+  // Detener promoción: guarda en admin_promos_historico lo que generó ese mes y la retira de ofertas activas
+  window.admDetenerPromo = async function(pid){
+    const pr = _admPromos.find(x => String(x.id) === String(pid));
+    if(!pr) return;
+    const mesAct = _mesKeyFromDate(new Date());
+    const pagosPromoMes = _pagosAcreditadosUnicos().filter(p =>
+      _mesKeyFromDate(new Date(p.creado_en)) === mesAct &&
+      p.promo_id != null &&
+      String(p.promo_id) === String(pr.id)
+    );
+    let bruto = 0, neto = 0;
+    pagosPromoMes.forEach(p => {
+      const c = _calcComisionYNeto(p);
+      bruto += c.bruto;
+      neto += c.neto;
+    });
+
+    await supa.from('admin_promos_historico').insert({
+      promo_origen_id: String(pr.id),
+      titulo: pr.titulo,
+      detalle: _descLabel(pr),
+      mes_key: mesAct,
+      usuarios_count: pagosPromoMes.length,
+      bruto_mxn: bruto,
+      neto_mxn: neto,
+      estado_cierre: 'detenida'
+    });
+
+    await supa.from('admin_promociones').delete().eq('id', pr.id);
+    await admCargarTodo();
+  };
+
+  window.admRenderHistPromos = function(){
+    const sel = id('adm-hist-promo-mes');
+    const list = id('adm-promos-hist-list');
+    if(!list) return;
+    const meses = _obtenerMesesDisponibles();
+    const ahoraKey = _mesKeyFromDate(new Date());
+    const chosen = (sel && sel.value) || ahoraKey;
+    if(sel){
+      sel.innerHTML = meses.map(mk => `<option value="${mk}" ${mk===chosen?'selected':''}>${_mesLabelFromKey(mk)}</option>`).join('');
+    }
+    const items = (_admPromosHist || []).filter(h => h.mes_key === chosen);
+    if(!items.length){
+      list.innerHTML = '<div class="empty" style="padding:14px">Sin promociones detenidas/archivadas en este mes.</div>';
+      return;
+    }
+    list.innerHTML = items.map(h => {
+      const sinUso = Number(h.usuarios_count || 0) === 0;
+      return `<div class="adm-row-card">
+        <div>
+          <div style="font-size:13px;font-weight:700">${h.titulo} ${sinUso?'<span class="badge a">SIN USUARIOS</span>':'<span class="badge g">CON USO REAL</span>'}</div>
+          <div style="font-size:11.5px;color:var(--text2);margin-top:2px">${h.detalle||''} · Usuarios: <strong>${h.usuarios_count||0}</strong> · Ganancia: <strong style="color:var(--green)">${mxn(h.neto_mxn||0)}</strong></div>
+        </div>
+        <button type="button" class="btn btn-danger btn-sm" onclick="admBorrarHistPromo(${h.id})" title="Eliminar registro del histórico">×</button>
+      </div>`;
+    }).join('');
+  };
+
+  window.admBorrarHistPromo = async function(hid){
+    if(confirm('¿Eliminar este registro del histórico de promociones?')){
+      await supa.from('admin_promos_historico').delete().eq('id', hid);
+      await admCargarTodo();
+    }
+  };
+
+  window.admLimpiarPromosSinUso = async function(){
+    const sel = id('adm-hist-promo-mes');
+    const chosen = (sel && sel.value) || _mesKeyFromDate(new Date());
+    const basura = (_admPromosHist || []).filter(h => h.mes_key === chosen && Number(h.usuarios_count || 0) === 0);
+    if(!basura.length){ alert('No hay promociones sin uso en este mes para limpiar.'); return; }
+    if(!confirm(`¿Quitar ${basura.length} promoción(es) que no generaron usuarios en ${_mesLabelFromKey(chosen)}?`)) return;
+    for(const b of basura){
+      await supa.from('admin_promos_historico').delete().eq('id', b.id);
+    }
+    await admCargarTodo();
+  };
 
   // ── GENERADORES DE GRÁFICAS SVG (PICOS, BARRAS COMPARATIVAS Y PASTEL) ──
   function _renderSvgPeakChart(points){
@@ -1194,7 +1276,7 @@
     return `<div class="adm-donut-wrap">
       <div class="adm-donut" style="width:116px;height:116px;background:conic-gradient(${stops.join(', ')})">
         <div class="adm-donut-hole" style="width:72px;height:72px">
-          <div class="adm-donut-num" style="font-size:15px">${isCurrency ? mxn(tot) : tot}</div>
+          <div class="adm-donut-num" style="font-size:14px">${isCurrency ? mxn(tot) : tot}</div>
           <div class="adm-donut-lbl" style="font-size:8.5px">Total</div>
         </div>
       </div>
@@ -1210,7 +1292,30 @@
     </div>`;
   }
 
-  // ── DASHBOARD GENERAL (SOLO CLIENTES VERIFICADOS + BRUTO Y GANANCIA TRAS COMISIÓN SIN GASTOS) ──
+  // Reunir estadísticas de promociones de un mes mezclando pagos acreditados + histórico de promos detenidas
+  function _statsPromosMes(targetKey){
+    const map = {};
+    const pagosMes = _pagosAcreditadosUnicos().filter(p => _mesKeyFromDate(new Date(p.creado_en)) === targetKey);
+    pagosMes.forEach(p => {
+      const pr = _admPromos.find(x => String(x.id) === String(p.promo_id));
+      const lbl = pr ? pr.titulo : 'Sin promoción';
+      const c = _calcComisionYNeto(p);
+      if(!map[lbl]) map[lbl] = { lbl, count: 0, neto: 0, bruto: 0 };
+      map[lbl].count += 1;
+      map[lbl].neto += c.neto;
+      map[lbl].bruto += c.bruto;
+    });
+    (_admPromosHist || []).filter(h => h.mes_key === targetKey && Number(h.usuarios_count || 0) > 0).forEach(h => {
+      const lbl = h.titulo;
+      if(!map[lbl]) map[lbl] = { lbl, count: 0, neto: 0, bruto: 0 };
+      map[lbl].count += Number(h.usuarios_count || 0);
+      map[lbl].neto += Number(h.neto_mxn || 0);
+      map[lbl].bruto += Number(h.bruto_mxn || 0);
+    });
+    return Object.values(map);
+  }
+
+  // ── DASHBOARD GENERAL ──
   admRenderDashboard = function(){
     const { pagosMes, brutoMes, comisionMes, netoRealCuenta } = _calcIngresosYGastosMes();
     const clientes = _clientesVerificados();
@@ -1245,7 +1350,6 @@
     }
     if(id('adm-kpi-gas-sub')) id('adm-kpi-gas-sub').textContent = `Comisión MP: -${mxn(comisionMes)}`;
 
-    // Donut planes
     const donut = id('adm-donut-plans');
     const degPaga = total > 0 ? Math.round((nPaga / total) * 360) : 0;
     const degCort = total > 0 ? Math.round(((nCort + nVit) / total) * 360) : 0;
@@ -1265,13 +1369,18 @@
         <div class="adm-leg-row"><div class="adm-leg-left"><span class="adm-leg-dot" style="background:#475569"></span><span>Plan Free</span></div><strong style="font-family:var(--mono)">${nFree} (${pFree}%)</strong></div>`;
     }
 
-    // Secciones más usadas
+    const pStats = _statsPromosMes(_mesKeyFromDate(new Date()));
+    const dashPromos = id('adm-dash-promos-pie');
+    if(dashPromos){
+      dashPromos.innerHTML = _renderPromoPieChart(pStats.map(x => ({ lbl: x.lbl, val: x.neto > 0 ? x.neto : x.count })), pStats.some(x => x.neto > 0));
+    }
+
     const secBox = id('adm-sec-bars');
     if(secBox){
       const conteo = {};
       clientes.forEach(u => {
         const uso = u.secciones_uso || {};
-        Object.keys(uso).forEach(k => { conteo[k] = (conteo[k] || 0) + (parseInt(uso[k]) || 0); });
+        Object.keys(uso).forEach(k => { conteo[k] = (conteo[k] || 0) + (parseInt(uso[k], 10) || 0); });
       });
       const nombres = { principal:'Principal', compras:'Compras TDC', tdc:'Tarjetas (TDC)', msi:'MSI', servicios:'Servicios', deudas:'Deudas y Tandas', otros:'Otros Gastos', ahorro:'Ahorro', extras:'Extras', divisas:'Divisas (USD)' };
       const entries = Object.entries(conteo).sort((a, b) => b[1] - a[1]);
@@ -1305,13 +1414,7 @@
         Object.keys(uso).forEach(k => { secConteo[k] = (secConteo[k] || 0) + (parseInt(uso[k], 10) || 0); });
       });
       const promosConteo = {};
-      _pagosAcreditadosUnicos().forEach(p => {
-        if(_mesKeyFromDate(new Date(p.creado_en)) === ahoraKey){
-          const prObj = _admPromos.find(x => String(x.id) === String(p.promo_id));
-          const label = prObj ? prObj.titulo : 'Precio regular';
-          promosConteo[label] = (promosConteo[label] || 0) + 1;
-        }
-      });
+      _statsPromosMes(ahoraKey).forEach(ps => { promosConteo[ps.lbl] = ps.count; });
 
       await supa.from('admin_historial_mensual').upsert({
         mes_key: ahoraKey,
@@ -1334,7 +1437,7 @@
     } catch(_){}
   }
 
-  // ── GASTOS Y VENTAS + FILA INFERIOR DE REPORTES MENSUALES + PROMOS RENTABILIDAD ──
+  // ── GASTOS Y VENTAS + PASTEL CONSUMO + PASTEL GANANCIA POR PROMO + FILA MENSUAL ──
   admRenderFinanzas = function(){
     const meses = _obtenerMesesDisponibles();
     const ahoraKey = _mesKeyFromDate(new Date());
@@ -1359,22 +1462,12 @@
       id('adm-fin-net').className = 'adm-kpi-v ' + (neta >= 0 ? 'g' : 'r');
     }
 
-    // Gráficas de Promociones en Ganancias: más consumidas (pastel) + mayor vs menor ganancia
-    const promoStats = {};
-    calc.pagosMes.forEach(p => {
-      const pr = _admPromos.find(x => String(x.id) === String(p.promo_id));
-      const lbl = pr ? pr.titulo : 'Suscripción regular';
-      const c = _calcComisionYNeto(p);
-      if(!promoStats[lbl]) promoStats[lbl] = { lbl, count: 0, neto: 0, bruto: 0 };
-      promoStats[lbl].count += 1;
-      promoStats[lbl].neto += c.neto;
-      promoStats[lbl].bruto += c.bruto;
-    });
-    const promoList = Object.values(promoStats);
+    const promoList = _statsPromosMes(targetKey);
     const pieFin = id('adm-fin-promos-pie');
     if(pieFin) pieFin.innerHTML = _renderPromoPieChart(promoList.map(x => ({ lbl: x.lbl, val: x.count })), false);
-    const dashPromos = id('adm-dash-promos-pie');
-    if(dashPromos && pieFin) dashPromos.innerHTML = pieFin.innerHTML;
+
+    const pieGan = id('adm-fin-promos-ganancia-pie');
+    if(pieGan) pieGan.innerHTML = _renderPromoPieChart(promoList.map(x => ({ lbl: x.lbl, val: x.neto })), true);
 
     const profitBox = id('adm-fin-promos-profit');
     if(profitBox){
@@ -1394,7 +1487,6 @@
       }
     }
 
-    // Fila inferior de Reportes Mensuales (por defecto solo mes actual si no hay pasados) con botón minimalista exportar
     const rowFin = id('adm-fin-meses-row');
     if(rowFin){
       rowFin.innerHTML = meses.map(mk => {
@@ -1454,7 +1546,7 @@
     }
   };
 
-  // ── ANALÍTICA DE USUARIOS: PICOS, VS MES ANTERIOR, VS AÑO ANTERIOR, PASTEL PROMOS Y FILA MENSUAL ──
+  // ── ANALÍTICA DE USUARIOS ──
   function admRenderAnaliticaUsuarios(){
     const meses = _obtenerMesesDisponibles();
     const ahoraKey = _mesKeyFromDate(new Date());
@@ -1462,7 +1554,6 @@
     const targetKey = _selMesUsr;
     const clientesActivos = _clientesVerificados();
 
-    // 1. Gráfica de Picos (Nuevos usuarios por mes)
     const ultimos6 = meses.slice(0, 6).reverse();
     const peakPoints = ultimos6.map(mk => {
       const nuevos = clientesActivos.filter(u => _mesKeyFromDate(new Date(u.creado_en || u.created_at || Date.now())) === mk).length;
@@ -1477,12 +1568,9 @@
     if(id('adm-usr-peak-chart')) id('adm-usr-peak-chart').innerHTML = peakSvg;
     if(id('adm-dash-peak-chart')) id('adm-dash-peak-chart').innerHTML = peakSvg;
 
-    // 2. Comparativa Vs Mes Anterior y Vs Año Anterior
     const [ty, tm] = targetKey.split('-').map(Number);
-    const prevMesDate = new Date(ty, tm - 2, 1);
-    const prevAnioDate = new Date(ty - 1, tm - 1, 1);
-    const prevMesKey = _mesKeyFromDate(prevMesDate);
-    const prevAnioKey = _mesKeyFromDate(prevAnioDate);
+    const prevMesKey = _mesKeyFromDate(new Date(ty, tm - 2, 1));
+    const prevAnioKey = _mesKeyFromDate(new Date(ty - 1, tm - 1, 1));
 
     const countNuevos = (mk) => {
       const snap = mk !== ahoraKey ? _admHistMensual.find(h => h.mes_key === mk) : null;
@@ -1497,20 +1585,17 @@
     if(id('adm-usr-yoy-chart')) id('adm-usr-yoy-chart').innerHTML = compHtml;
     if(id('adm-dash-yoy-chart')) id('adm-dash-yoy-chart').innerHTML = compHtml;
 
-    // 3. Pastel de Promociones (con qué promoción entraron más usuarios)
-    const pagosMes = _pagosAcreditadosUnicos().filter(p => _mesKeyFromDate(new Date(p.creado_en)) === targetKey);
-    const promoUsuarios = {};
-    pagosMes.forEach(p => {
-      const pr = _admPromos.find(x => String(x.id) === String(p.promo_id));
-      const lbl = pr ? pr.titulo : 'Registro directo / regular';
-      promoUsuarios[lbl] = (promoUsuarios[lbl] || 0) + 1;
-    });
+    const pSel = id('adm-usr-promo-mes');
+    const promoMesKey = (pSel && pSel.value) || targetKey;
+    if(pSel){
+      pSel.innerHTML = meses.map(mk => `<option value="${mk}" ${mk===promoMesKey?'selected':''}>${_mesLabelFromKey(mk)}</option>`).join('');
+    }
+    const pStats = _statsPromosMes(promoMesKey);
     const pieUsr = id('adm-usr-promos-pie');
     if(pieUsr){
-      pieUsr.innerHTML = _renderPromoPieChart(Object.entries(promoUsuarios).map(([lbl, val]) => ({ lbl, val })), false);
+      pieUsr.innerHTML = _renderPromoPieChart(pStats.map(x => ({ lbl: x.lbl, val: x.count })), false);
     }
 
-    // 4. Popularidad de secciones
     const sChart = id('adm-usr-sec-chart');
     if(sChart){
       const snap = targetKey !== ahoraKey ? _admHistMensual.find(h => h.mes_key === targetKey) : null;
@@ -1534,7 +1619,6 @@
       }
     }
 
-    // 5. Fila inferior de reportes mensuales de usuarios con botón minimalista exportar
     const rowUsr = id('adm-usr-meses-row');
     if(rowUsr){
       rowUsr.innerHTML = meses.map(mk => {
@@ -1554,52 +1638,29 @@
     }
   }
 
-  // ── EXPORTACIÓN PDF MULTIPLATAFORMA (iOS SAFARI/PWA + ANDROID + WINDOWS/MAC) ──
-  async function _generarPdfAdminCrossPlatform(bodyHtml, filename){
-    if(typeof window.html2pdf !== 'undefined'){
-      const host = document.createElement('div');
-      host.style.cssText = 'position:fixed;left:0;top:0;width:720px;background:#ffffff;color:#0f172a;z-index:-9999;opacity:0;pointer-events:none;padding:18px;font-family:system-ui,sans-serif;';
-      host.innerHTML = bodyHtml;
-      document.body.appendChild(host);
-      try {
-        const blob = await window.html2pdf().set({
-          margin: [8, 8, 8, 8],
-          filename,
-          image: { type: 'jpeg', quality: 0.96 },
-          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', width: 720, windowWidth: 720 },
-          jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
-        }).from(host).outputPdf('blob');
-
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        const isMobile = isIOS || /Android/i.test(navigator.userAgent);
-        if(isMobile && navigator.share && typeof File !== 'undefined'){
-          const file = new File([blob], filename, { type: 'application/pdf' });
-          if(navigator.canShare && navigator.canShare({ files: [file] })){
-            await navigator.share({ files: [file], title: filename });
-            host.remove();
-            return;
-          }
-        }
-        const url = URL.createObjectURL(blob);
-        if(isIOS){
-          window.location.href = url;
-        } else {
-          const a = document.createElement('a');
-          a.href = url; a.download = filename;
-          document.body.appendChild(a); a.click(); a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 15000);
-        }
-        host.remove();
-        return;
-      } catch(_){
-        host.remove();
-      }
-    }
+  // ── EXPORTACIÓN PDF MULTIPLATAFORMA SIN HOJA EN BLANCO ──
+  function _abrirHojaImpresionAdmin(bodyHtml, titulo){
     const win = window.open('', '_blank');
-    if(win){
-      win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${filename}</title></head><body style="font-family:system-ui,sans-serif;padding:20px">${bodyHtml}<script>setTimeout(()=>window.print(),300)<\/script></body></html>`);
-      win.document.close();
+    if(!win){
+      alert('Permite ventanas emergentes para descargar/guardar el PDF.');
+      return;
     }
+    win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>${titulo}</title>
+      <style>
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:system-ui,-apple-system,sans-serif;background:#ffffff;color:#0f172a;padding:22px}
+        .hdr-pdf{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:16px}
+        .btn-p{background:#2563eb;color:#fff;border:none;border-radius:7px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:12px}
+        @media print{.no-print{display:none!important}body{padding:0}}
+      </style></head><body>
+      <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;background:#f8fafc;padding:10px 14px;border-radius:8px;border:1px solid #e2e8f0">
+        <span style="font-size:12px;color:#334155">En iPhone/Android toca <strong>Compartir → Guardar en Archivos / Imprimir</strong>.</span>
+        <button class="btn-p" onclick="window.print()">Guardar PDF / Imprimir</button>
+      </div>
+      ${bodyHtml}
+    </body></html>`);
+    win.document.close();
+    win.focus();
   }
 
   window.admExportarReporteFinanzasPdf = async function(mesKeyArg = null){
@@ -1618,9 +1679,11 @@
     }).join('') || '<tr><td colspan="5" style="padding:10px;text-align:center;color:#64748b">Sin pagos acreditados en este mes</td></tr>';
 
     const bodyHtml = `
-      <div style="border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:14px">
-        <div style="font-size:19px;font-weight:800">Woltrol — Reporte Financiero (${_mesLabelFromKey(targetKey)})</div>
-        <div style="font-size:11px;color:#475569">Generado el ${new Date().toLocaleDateString('es-MX')}</div>
+      <div class="hdr-pdf">
+        <div>
+          <div style="font-size:19px;font-weight:800">Woltrol — Reporte Financiero (${_mesLabelFromKey(targetKey)})</div>
+          <div style="font-size:11px;color:#475569">Generado el ${new Date().toLocaleDateString('es-MX')}</div>
+        </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px">
         <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">BRUTO SIN COMISIÓN</div><div style="font-size:16px;font-weight:800;margin-top:3px">${mxn(bruto)}</div></div>
@@ -1633,7 +1696,7 @@
         <thead><tr style="background:#f8fafc"><th style="padding:7px;text-align:left">Usuario</th><th style="padding:7px;text-align:left">Plan</th><th style="padding:7px;text-align:right">Bruto</th><th style="padding:7px;text-align:right">Comisión MP</th><th style="padding:7px;text-align:right">Neto Cuenta</th></tr></thead>
         <tbody>${rowsHtml}</tbody>
       </table>`;
-    await _generarPdfAdminCrossPlatform(bodyHtml, `Woltrol-Finanzas-${targetKey}.pdf`);
+    _abrirHojaImpresionAdmin(bodyHtml, `Woltrol-Finanzas-${targetKey}`);
   };
 
   window.admExportarReporteUsuariosPdf = async function(mesKeyArg = null){
@@ -1644,9 +1707,11 @@
     const yoyHtml = id('adm-usr-yoy-chart')?.innerHTML || '';
 
     const bodyHtml = `
-      <div style="border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:14px">
-        <div style="font-size:19px;font-weight:800">Woltrol — Analítica de Usuarios (${_mesLabelFromKey(targetKey)})</div>
-        <div style="font-size:11px;color:#475569">Generado el ${new Date().toLocaleDateString('es-MX')}</div>
+      <div class="hdr-pdf">
+        <div>
+          <div style="font-size:19px;font-weight:800">Woltrol — Analítica de Usuarios (${_mesLabelFromKey(targetKey)})</div>
+          <div style="font-size:11px;color:#475569">Generado el ${new Date().toLocaleDateString('es-MX')}</div>
+        </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px">
         <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">CLIENTES VERIFICADOS</div><div style="font-size:16px;font-weight:800;margin-top:3px">${clientes.length}</div></div>
@@ -1657,7 +1722,7 @@
       <div style="background:#0f172a;padding:10px;border-radius:8px;margin-bottom:14px">${peakHtml}</div>
       <div style="font-size:13px;font-weight:700;margin-bottom:6px">Comparativa Mensual y Anual</div>
       <div>${yoyHtml}</div>`;
-    await _generarPdfAdminCrossPlatform(bodyHtml, `Woltrol-Usuarios-${targetKey}.pdf`);
+    _abrirHojaImpresionAdmin(bodyHtml, `Woltrol-Usuarios-${targetKey}`);
   };
 
   // Filtrar no verificados del conteo activo principal
@@ -1695,26 +1760,54 @@
     admRenderAnaliticaUsuarios();
   };
 
-  // Anuncios y Opiniones en Admin
+  // Render de Promociones Activas con botones Pausar, Detener (al histórico) y × (borrar)
+  const _origRenderPreciosYPromos = admRenderPreciosYPromos;
+  admRenderPreciosYPromos = function(){
+    _origRenderPreciosYPromos();
+    const list = id('adm-promos-list'); if(!list) return;
+    if(!_admPromos.length) return;
+    const ahora = new Date();
+    list.innerHTML = _admPromos.map(pr => {
+      const caducada = pr.vigencia_hasta && new Date(pr.vigencia_hasta) < ahora;
+      return `<div class="adm-row-card">
+        <div style="flex:1;min-width:210px">
+          <div style="font-size:13px;font-weight:700">${pr.titulo} ${caducada?'<span class="badge r">CADUCADA</span>':(pr.activo?'<span class="badge g">ACTIVA</span>':'<span class="badge a">PAUSADA</span>')}</div>
+          <div style="font-size:11.5px;color:var(--text2);margin-top:2px">${_descLabel(pr)} · Para: <strong>${_audLabel(pr)}</strong>${pr.vigencia_hasta?' · Reclamar hasta: '+new Date(pr.vigencia_hasta).toLocaleDateString('es-MX'):' · Sin fecha límite'}</div>
+          ${pr.mostrar_banner?`<div style="font-size:11px;color:var(--blue);margin-top:2px">Banner: "${pr.texto_banner||_descLabel(pr)}"</div>`:''}
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn btn-g btn-sm" onclick="admTogglePromo(${pr.id},${!pr.activo})">${pr.activo?'Pausar':'Reanudar'}</button>
+          <button type="button" class="btn btn-g btn-sm" style="color:var(--amber);border-color:rgba(251,191,36,.35)" onclick="admDetenerPromo(${pr.id})">Detener</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="admBorrarPromo(${pr.id})">×</button>
+        </div>
+      </div>`;
+    }).join('');
+    admRenderHistPromos();
+  };
+
+  // Anuncios, Opiniones e Histórico en Admin
   let _admAnuncios = [];
   let _admOpiniones = [];
 
   async function _cargarAnunciosYOpinionesAdmin(){
     try {
-      const [anR, opR, hmR] = await Promise.all([
+      const [anR, opR, hmR, phR] = await Promise.all([
         supa.from('admin_anuncios').select('*').order('creado_en', { ascending: false }).limit(30),
         supa.from('opiniones_app').select('*').order('creado_en', { ascending: false }).limit(50),
-        supa.from('admin_historial_mensual').select('*').order('mes_key', { ascending: false }).limit(24)
+        supa.from('admin_historial_mensual').select('*').order('mes_key', { ascending: false }).limit(24),
+        supa.from('admin_promos_historico').select('*').order('creado_en', { ascending: false }).limit(60)
       ]);
       _admAnuncios = anR.data || [];
       _admOpiniones = opR.data || [];
       _admHistMensual = hmR.data || [];
+      _admPromosHist = phR.data || [];
       _renderAnunciosAdmin();
       _renderOpinionesAdmin();
       await _sincronizarSnapshotMensualActual();
       admRenderDashboard();
       admRenderFinanzas();
       admRenderAnaliticaUsuarios();
+      admRenderHistPromos();
     } catch(_){}
   }
 

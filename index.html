@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="img/woltrol-wolf.png">
 <link rel="apple-touch-icon" sizes="180x180" href="img/woltrol-apple-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/main.css?v=7.1">
+<link rel="stylesheet" href="css/main.css?v=7.2">
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
@@ -849,10 +849,10 @@
 </div><!-- end .desktop-wrapper -->
 </div><!-- end #app-wrapper -->
 
-<!-- ══ MODO ADMIN (FASE 3 v7.1: SIDEBAR PC + BOTTOM NAV MÓVIL + PROMOS DIRECTAS) ══ -->
+<!-- ══ MODO ADMIN (FASE 3 v7.2: DASHBOARD ANALÍTICO + GASTOS APARTE + PRECIOS/PROMOS PRO) ══ -->
 <div id="admin-mode-wrapper" style="display:none">
   <div class="adm-layout">
-    <!-- SIDEBAR IZQUIERDO (SOLO PC >= 1080px, IGUAL QUE LA APP) -->
+    <!-- SIDEBAR IZQUIERDO (PC >= 1080px) -->
     <aside class="adm-sidebar">
       <div style="display:flex;align-items:center;gap:9px;padding:0 8px;margin-bottom:4px">
         <img src="img/woltrol-wolf.png" alt="Woltrol" style="width:28px;height:28px;image-rendering:pixelated;flex-shrink:0">
@@ -862,10 +862,14 @@
         </div>
       </div>
 
-      <div class="sb-sep" style="margin-top:16px">Administración</div>
+      <div class="sb-sep" style="margin-top:16px">Panel de Control</div>
       <button type="button" class="sb-tab adm-ntab on" data-atab="resumen" onclick="switchAdminTab('resumen')">
         <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
-        <span>Resumen</span>
+        <span>Dashboard</span>
+      </button>
+      <button type="button" class="sb-tab adm-ntab" data-atab="finanzas" onclick="switchAdminTab('finanzas')">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        <span>Gastos y Ventas</span>
       </button>
       <button type="button" class="sb-tab adm-ntab" data-atab="usuarios" onclick="switchAdminTab('usuarios')">
         <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -892,7 +896,7 @@
 
     <!-- CONTENIDO PRINCIPAL ADMIN -->
     <main class="adm-main">
-      <!-- Header móvil compacto (oculto en PC) -->
+      <!-- Header móvil compacto -->
       <div class="adm-mob-hdr">
         <div style="display:flex;align-items:center;gap:8px">
           <img src="img/woltrol-wolf.png" alt="Woltrol" style="width:24px;height:24px;image-rendering:pixelated">
@@ -902,15 +906,58 @@
       </div>
 
       <div class="adm-content-inner">
-        <div class="adm-pc-title" id="adm-pc-title">Resumen y Gastos</div>
+        <div class="adm-pc-hdr">
+          <div class="adm-pc-title" id="adm-pc-title">Dashboard General</div>
+          <button type="button" class="btn btn-g btn-sm" onclick="admRefrescar()">Actualizar datos</button>
+        </div>
 
-        <!-- TAB 1: RESUMEN, VENTAS Y GASTOS PROPIOS -->
+        <!-- ══ TAB 1: DASHBOARD ANALÍTICO (GRÁFICAS + FRECUENCIA + SECCIONES) ══ -->
         <div class="adm-pane on" id="apane-resumen">
           <div class="adm-kpis">
-            <div class="adm-kpi"><div class="adm-kpi-l">Ingresos este mes</div><div class="adm-kpi-v g" id="adm-kpi-ing">$0.00</div><div class="adm-kpi-s" id="adm-kpi-ing-sub">0 pagos aprobados</div></div>
-            <div class="adm-kpi"><div class="adm-kpi-l">Gastos app / mes</div><div class="adm-kpi-v r" id="adm-kpi-gas">$0.00</div><div class="adm-kpi-s">Prorrateo automático</div></div>
-            <div class="adm-kpi"><div class="adm-kpi-l">Ganancia Neta Real</div><div class="adm-kpi-v b" id="adm-kpi-net">$0.00</div><div class="adm-kpi-s">Ingresos − Gastos</div></div>
-            <div class="adm-kpi"><div class="adm-kpi-l">Clientes (Free / Pro)</div><div class="adm-kpi-v a" id="adm-kpi-usr">0</div><div class="adm-kpi-s" id="adm-kpi-usr-sub">0 Free · 0 Pro</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Total Clientes</div><div class="adm-kpi-v a" id="adm-kpi-usr">0</div><div class="adm-kpi-s" id="adm-kpi-usr-sub">0 Free · 0 Pro</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Activos Hoy</div><div class="adm-kpi-v g" id="adm-kpi-hoy">0</div><div class="adm-kpi-s" id="adm-kpi-sem-sub">0 esta semana</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Ingresos del Mes</div><div class="adm-kpi-v b" id="adm-kpi-ing">$0.00</div><div class="adm-kpi-s" id="adm-kpi-ing-sub">0 pagos aprobados</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Ganancia Neta Real</div><div class="adm-kpi-v g" id="adm-kpi-net">$0.00</div><div class="adm-kpi-s" id="adm-kpi-gas-sub">Gastos: $0.00/mes</div></div>
+          </div>
+
+          <div class="adm-grid-2" style="margin-bottom:14px">
+            <!-- Gráfica de Pastel (Donut): Distribución Free vs Pro -->
+            <div class="card" style="margin-bottom:0">
+              <div class="card-hdr"><span>Distribución de Planes (Free vs Pro)</span></div>
+              <div class="adm-donut-wrap">
+                <div class="adm-donut" id="adm-donut-plans">
+                  <div class="adm-donut-hole">
+                    <div class="adm-donut-num" id="adm-donut-total">0</div>
+                    <div class="adm-donut-lbl">Clientes</div>
+                  </div>
+                </div>
+                <div class="adm-donut-legend" id="adm-donut-legend"></div>
+              </div>
+            </div>
+
+            <!-- Gráfica de Barras: Frecuencia / Retención de Usuarios -->
+            <div class="card" style="margin-bottom:0">
+              <div class="card-hdr"><span>Frecuencia de Uso (Última apertura)</span></div>
+              <div id="adm-freq-bars" class="adm-bars-list"></div>
+            </div>
+          </div>
+
+          <!-- Gráfica de Barras: Secciones más consumidas -->
+          <div class="card">
+            <div class="card-hdr">
+              <span>Secciones más usadas de la app</span>
+              <span style="font-size:11px;color:var(--text3);text-transform:none;font-weight:500">Basado en aperturas de clientes</span>
+            </div>
+            <div id="adm-sec-bars" class="adm-bars-list"></div>
+          </div>
+        </div>
+
+        <!-- ══ TAB 2: GASTOS PROPIOS Y VENTAS (PESTAÑA APARTE) ══ -->
+        <div class="adm-pane" id="apane-finanzas" style="display:none">
+          <div class="adm-kpis" style="grid-template-columns:repeat(3,1fr)">
+            <div class="adm-kpi"><div class="adm-kpi-l">Ingresos del Mes</div><div class="adm-kpi-v g" id="adm-fin-ing">$0.00</div><div class="adm-kpi-s">Suscripciones aprobadas</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Gastos App / Mes</div><div class="adm-kpi-v r" id="adm-fin-gas">$0.00</div><div class="adm-kpi-s">Mensuales + Anuales ÷ 12</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Ganancia Neta Real</div><div class="adm-kpi-v b" id="adm-fin-net">$0.00</div><div class="adm-kpi-s">Margen del mes</div></div>
           </div>
 
           <div class="adm-grid-2">
@@ -932,31 +979,38 @@
                   <button type="button" class="btn btn-p" style="justify-content:center" onclick="admAgregarGasto()">+ Agregar gasto</button>
                 </div>
               </div>
-              <div id="adm-gastos-list" style="margin-top:8px"></div>
+              <div id="adm-gastos-list" style="margin-top:10px"></div>
             </div>
 
             <div class="card">
-              <div class="card-hdr"><span>Últimas ventas / pagos</span></div>
+              <div class="card-hdr"><span>Historial de ventas / pagos</span></div>
               <div id="adm-pagos-list"></div>
             </div>
           </div>
         </div>
 
-        <!-- TAB 2: USUARIOS (CLIENTES) -->
+        <!-- ══ TAB 3: USUARIOS (CON FECHA DE CREACIÓN, ACTIVIDAD Y SESIONES) ══ -->
         <div class="adm-pane" id="apane-usuarios" style="display:none">
           <div class="card">
-            <div class="card-hdr">
+            <div class="card-hdr" style="flex-wrap:wrap;gap:8px">
               <span>Clientes registrados</span>
-              <input class="fi" id="adm-usr-search" placeholder="Buscar por correo o nombre..." oninput="admRenderUsuarios()" style="max-width:260px;padding:6px 10px;font-size:12px">
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <select class="fi" id="adm-usr-plan-filter" onchange="admRenderUsuarios()" style="width:auto;padding:6px 10px;font-size:12px">
+                  <option value="todos">Todos los planes</option>
+                  <option value="pro">Solo PRO</option>
+                  <option value="free">Solo FREE</option>
+                </select>
+                <input class="fi" id="adm-usr-search" placeholder="Buscar por correo o nombre..." oninput="admRenderUsuarios()" style="width:220px;padding:6px 10px;font-size:12px">
+              </div>
             </div>
             <div id="adm-clientes-list"></div>
           </div>
         </div>
 
-        <!-- TAB 3: EQUIPO / ADMINS -->
+        <!-- ══ TAB 4: EQUIPO / ADMINS ══ -->
         <div class="adm-pane" id="apane-equipo" style="display:none">
           <div class="card">
-            <div class="card-hdr"><span>Equipo de Administración (excluidos de ventas y promos)</span></div>
+            <div class="card-hdr"><span>Equipo de Administración (excluidos de métricas, ventas y promos)</span></div>
             <div id="adm-add-admin-box" style="display:none;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px">
               <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:8px">Promover usuario existente a Admin (Pro vitalicio)</div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -968,88 +1022,54 @@
           </div>
         </div>
 
-        <!-- TAB 4: PRECIOS Y PROMOCIONES DIRECTAS (SIN CÓDIGOS COMPARTIBLES) -->
+        <!-- ══ TAB 5: PRECIOS (SOLO LECTURA + EDITAR) Y PROMOCIONES (LISTA + MODAL) ══ -->
         <div class="adm-pane" id="apane-precios" style="display:none">
-          <div class="adm-grid-2">
-            <div class="card">
-              <div class="card-hdr"><span>Precios base de Woltrol Pro (MXN)</span></div>
-              <div class="frow">
-                <div class="fg"><div class="fl">Precio Mensual ($)</div><input class="fi" type="number" id="adm-p-mes" step="0.01" oninput="admCalcAhorroAnual()"></div>
-                <div class="fg"><div class="fl">Precio Anual ($)</div><input class="fi" type="number" id="adm-p-anio" step="0.01" oninput="admCalcAhorroAnual()"></div>
-              </div>
-              <div class="ibox" id="adm-p-ahorro-lbl">Ahorro anual: —</div>
-              <button type="button" class="btn btn-p" style="width:100%;justify-content:center" onclick="admGuardarPrecios()">Guardar precios</button>
+          <!-- Tarjeta de Precios Establecidos -->
+          <div class="card">
+            <div class="card-hdr">
+              <span>Precios Oficiales de Woltrol Pro (MXN)</span>
+              <button type="button" class="btn btn-g btn-sm" id="adm-btn-edit-precios" onclick="admToggleEditPrecios(true)">Editar precios</button>
             </div>
 
-            <div class="card">
-              <div class="card-hdr"><span>Nueva Oferta / Promoción Directa</span></div>
-              <div style="font-size:11.5px;color:var(--text3);margin-bottom:10px;line-height:1.4">
-                Las ofertas se asignan directo a los usuarios elegidos (sin códigos que puedan compartir). Solo aceptan y pagan con su precio promocional.
+            <!-- Vista lectura (por defecto) -->
+            <div id="adm-precios-view" class="adm-price-cards">
+              <div class="adm-price-box">
+                <div class="adm-price-lbl">Plan Mensual</div>
+                <div class="adm-price-val" id="adm-pv-mes">$49.00</div>
+                <div class="adm-price-sub">Cobro recurrente cada mes</div>
               </div>
-              <div class="frow"><div class="fg"><div class="fl">Nombre de la oferta</div><input class="fi" id="adm-pr-titulo" placeholder="Ej. Oferta de Bienvenida / Promo Navidad"></div></div>
+              <div class="adm-price-box" style="border-color:rgba(52,211,153,.35)">
+                <div class="adm-price-lbl">Plan Anual</div>
+                <div class="adm-price-val" style="color:var(--green)" id="adm-pv-anio">$449.00</div>
+                <div class="adm-price-sub" id="adm-pv-ahorro">Ahorro anual: —</div>
+              </div>
+            </div>
 
-              <!-- Tipo de descuento claro -->
-              <div class="frow"><div class="fg">
-                <div class="fl">¿Cómo aplica el descuento?</div>
-                <input type="hidden" id="adm-pr-tipo" value="porcentaje">
-                <div class="seg-ctrl" id="adm-pr-tipo-seg">
-                  <button type="button" class="seg-btn on" data-val="porcentaje" onclick="admSetPromoTipo('porcentaje')">% Descuento</button>
-                  <button type="button" class="seg-btn" data-val="fijo_meses" onclick="admSetPromoTipo('fijo_meses')">Precio final $</button>
-                  <button type="button" class="seg-btn" data-val="meses_gratis" onclick="admSetPromoTipo('meses_gratis')">Meses gratis</button>
-                </div>
-              </div></div>
-
+            <!-- Vista edición (oculta hasta dar clic en Editar) -->
+            <div id="adm-precios-edit" style="display:none">
               <div class="frow">
-                <div class="fg">
-                  <div class="fl" id="adm-pr-val-lbl">Porcentaje de descuento (%)</div>
-                  <input class="fi" type="number" id="adm-pr-valor" placeholder="Ej. 50" step="0.01" oninput="admUpdatePromoPreview()">
-                </div>
-                <div class="fg" id="adm-pr-dur-wrap">
-                  <div class="fl">Aplica durante (meses)</div>
-                  <input class="fi" type="number" id="adm-pr-dur" value="1" min="1" oninput="admUpdatePromoPreview()">
-                </div>
+                <div class="fg"><div class="fl">Precio Mensual ($ MXN)</div><input class="fi" type="number" id="adm-p-mes" step="0.01" oninput="admCalcAhorroAnual()"></div>
+                <div class="fg"><div class="fl">Precio Anual ($ MXN)</div><input class="fi" type="number" id="adm-p-anio" step="0.01" oninput="admCalcAhorroAnual()"></div>
               </div>
-              <div class="obox" id="adm-pr-preview" style="display:none"></div>
-
-              <!-- Audiencia / Destinatarios (excluye admins automáticamente) -->
-              <div class="frow"><div class="fg">
-                <div class="fl">¿Quién recibe esta oferta? (Admins excluidos)</div>
-                <select class="fi" id="adm-pr-audiencia" onchange="admOnAudienciaChange()">
-                  <option value="todos_free">Solo usuarios FREE</option>
-                  <option value="todos_pro">Solo usuarios PRO</option>
-                  <option value="todos_clientes">Todos los usuarios (FREE + PRO)</option>
-                  <option value="especificos">Usuarios específicos (elegir de la lista)</option>
-                </select>
-              </div></div>
-
-              <!-- Selector de usuarios específicos -->
-              <div id="adm-pr-users-wrap" style="display:none;background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:10px;margin-bottom:10px">
-                <input class="fi" id="adm-pr-user-filter" placeholder="Filtrar usuarios..." oninput="admRenderPromoUserPicker()" style="padding:6px 10px;font-size:12px;margin-bottom:8px">
-                <div id="adm-pr-users-picker" style="max-height:140px;overflow-y:auto;display:flex;flex-direction:column;gap:4px"></div>
+              <div class="ibox" id="adm-p-ahorro-lbl">Ahorro anual: —</div>
+              <div style="display:flex;gap:8px;justify-content:flex-end">
+                <button type="button" class="btn btn-g btn-sm" onclick="admToggleEditPrecios(false)">Cancelar</button>
+                <button type="button" class="btn btn-p btn-sm" onclick="admGuardarPrecios()">Guardar precios</button>
               </div>
-
-              <div class="frow">
-                <div class="fg"><div class="fl">Vigencia hasta (caduca automático)</div><input class="fi" type="date" id="adm-pr-vig"></div>
-              </div>
-
-              <label class="cfg-check" style="margin-bottom:8px">
-                <input type="checkbox" id="adm-pr-banner" checked onchange="id('adm-pr-btxt-wrap').style.display=this.checked?'block':'none'">
-                Mostrar aviso/banner dentro de la app a los destinatarios
-              </label>
-              <div id="adm-pr-btxt-wrap" style="margin-bottom:10px">
-                <input class="fi" id="adm-pr-btxt" placeholder="Texto del banner (ej. ¡Tienes 50% OFF en Woltrol Pro por tiempo limitado!)">
-              </div>
-              <button type="button" class="btn btn-p" style="width:100%;justify-content:center" onclick="admCrearPromocion()">Publicar oferta directa</button>
             </div>
           </div>
 
+          <!-- Lista de Promociones + Botón "+ Nueva promoción" que abre modal -->
           <div class="card">
-            <div class="card-hdr"><span>Ofertas y promociones activas</span></div>
+            <div class="card-hdr">
+              <span>Promociones y Ofertas Directas</span>
+              <button type="button" class="btn btn-p btn-sm" onclick="admAbrirModalPromo()">+ Nueva promoción</button>
+            </div>
             <div id="adm-promos-list"></div>
           </div>
         </div>
 
-        <!-- TAB 5: BANDEJA DE SOPORTE -->
+        <!-- ══ TAB 6: BANDEJA DE SOPORTE ══ -->
         <div class="adm-pane" id="apane-soporte" style="display:none">
           <div class="card">
             <div class="card-hdr">
@@ -1068,19 +1088,19 @@
       </div>
     </main>
 
-    <!-- BARRA INFERIOR MÓVIL ADMIN (IGUAL QUE LA APP: ICONOS MINIMALISTAS ABAJO) -->
+    <!-- BARRA INFERIOR MÓVIL ADMIN -->
     <nav class="adm-bottom-nav" aria-label="Navegación admin móvil">
       <button type="button" class="mbn-item adm-ntab on" data-atab="resumen" onclick="switchAdminTab('resumen')">
         <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
-        <span>Resumen</span>
+        <span>Inicio</span>
+      </button>
+      <button type="button" class="mbn-item adm-ntab" data-atab="finanzas" onclick="switchAdminTab('finanzas')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        <span>Gastos</span>
       </button>
       <button type="button" class="mbn-item adm-ntab" data-atab="usuarios" onclick="switchAdminTab('usuarios')">
         <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
         <span>Usuarios</span>
-      </button>
-      <button type="button" class="mbn-item adm-ntab" data-atab="equipo" onclick="switchAdminTab('equipo')">
-        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        <span>Equipo</span>
       </button>
       <button type="button" class="mbn-item adm-ntab" data-atab="precios" onclick="switchAdminTab('precios')">
         <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
@@ -1091,6 +1111,82 @@
         <span>Soporte</span>
       </button>
     </nav>
+  </div>
+</div>
+
+<!-- MODAL: CREAR NUEVA PROMOCIÓN DIRECTA -->
+<div class="overlay" id="m-adm-promo">
+  <div class="modal" style="max-width:540px">
+    <div class="m-handle"></div>
+    <div class="m-title">Nueva Promoción Directa</div>
+    <div style="font-size:11.5px;color:var(--text3);margin-bottom:12px;line-height:1.4">
+      Sin códigos que se puedan compartir. Se asigna directo a los usuarios elegidos y caduca automáticamente.
+    </div>
+
+    <div class="frow"><div class="fg"><div class="fl">Nombre de la oferta</div><input class="fi" id="adm-pr-titulo" placeholder="Ej. Promo 3 meses / Oferta Flash Hoy"></div></div>
+
+    <div class="frow"><div class="fg">
+      <div class="fl">¿Cómo aplica el descuento?</div>
+      <input type="hidden" id="adm-pr-tipo" value="porcentaje">
+      <div class="seg-ctrl" id="adm-pr-tipo-seg">
+        <button type="button" class="seg-btn on" data-val="porcentaje" onclick="admSetPromoTipo('porcentaje')">% Descuento</button>
+        <button type="button" class="seg-btn" data-val="fijo_meses" onclick="admSetPromoTipo('fijo_meses')">Precio final $</button>
+        <button type="button" class="seg-btn" data-val="meses_gratis" onclick="admSetPromoTipo('meses_gratis')">Meses gratis</button>
+      </div>
+    </div></div>
+
+    <div class="frow">
+      <div class="fg">
+        <div class="fl" id="adm-pr-val-lbl">Porcentaje de descuento (%)</div>
+        <input class="fi" type="number" id="adm-pr-valor" placeholder="Ej. 50" step="0.01" oninput="admUpdatePromoPreview()">
+      </div>
+      <div class="fg" id="adm-pr-dur-wrap">
+        <div class="fl">Duración del beneficio (meses)</div>
+        <input class="fi" type="number" id="adm-pr-dur" value="1" min="1" oninput="admUpdatePromoPreview()">
+      </div>
+    </div>
+    <div class="obox" id="adm-pr-preview" style="display:none"></div>
+
+    <!-- Accesos rápidos de vigencia -->
+    <div class="frow"><div class="fg">
+      <div class="fl">¿Hasta cuándo estará disponible esta oferta?</div>
+      <div class="chip-row" style="margin-top:4px;margin-bottom:6px">
+        <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('hoy')">Solo hoy</button>
+        <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('7d')">7 días</button>
+        <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('30d')">1 mes</button>
+        <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('3m')">3 meses</button>
+        <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('none')">Sin fecha límite</button>
+      </div>
+      <input class="fi" type="date" id="adm-pr-vig">
+    </div></div>
+
+    <div class="frow"><div class="fg">
+      <div class="fl">¿Quién recibe esta oferta? (Admins excluidos)</div>
+      <select class="fi" id="adm-pr-audiencia" onchange="admOnAudienciaChange()">
+        <option value="todos_free">Solo usuarios FREE</option>
+        <option value="todos_pro">Solo usuarios PRO</option>
+        <option value="todos_clientes">Todos los usuarios (FREE + PRO)</option>
+        <option value="especificos">Usuarios específicos (elegir de la lista)</option>
+      </select>
+    </div></div>
+
+    <div id="adm-pr-users-wrap" style="display:none;background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:10px;margin-bottom:10px">
+      <input class="fi" id="adm-pr-user-filter" placeholder="Filtrar usuarios..." oninput="admRenderPromoUserPicker()" style="padding:6px 10px;font-size:12px;margin-bottom:8px">
+      <div id="adm-pr-users-picker" style="max-height:130px;overflow-y:auto;display:flex;flex-direction:column;gap:4px"></div>
+    </div>
+
+    <label class="cfg-check" style="margin-bottom:8px">
+      <input type="checkbox" id="adm-pr-banner" checked onchange="id('adm-pr-btxt-wrap').style.display=this.checked?'block':'none'">
+      Mostrar aviso/banner dentro de la app a los destinatarios
+    </label>
+    <div id="adm-pr-btxt-wrap" style="margin-bottom:6px">
+      <input class="fi" id="adm-pr-btxt" placeholder="Texto del banner (ej. ¡Solo hoy 50% OFF en Woltrol Pro!)">
+    </div>
+
+    <div class="m-footer">
+      <button type="button" class="btn btn-g" style="flex:1" onclick="closeModal('m-adm-promo')">Cancelar</button>
+      <button type="button" class="btn btn-p" style="flex:2;justify-content:center" onclick="admCrearPromocion()">Publicar oferta</button>
+    </div>
   </div>
 </div>
 
@@ -1997,9 +2093,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="js/main.js?v=7.1"></script>
-<script src="js/auth.js?v=7.1"></script>
-<script src="js/v4.js?v=7.1"></script>
-<script src="js/admin.js?v=7.1"></script>
+<script src="js/main.js?v=7.2"></script>
+<script src="js/auth.js?v=7.2"></script>
+<script src="js/v4.js?v=7.2"></script>
+<script src="js/admin.js?v=7.2"></script>
 </body>
 </html>

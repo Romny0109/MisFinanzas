@@ -408,6 +408,7 @@ function mostrarApp(desdeLoginManual=false){
   document.getElementById('app-wrapper').style.display = '';
   mostrarBannerPwaSiAplica();
   if(typeof cargarBannerPromoUsuario === 'function') cargarBannerPromoUsuario();
+  if(typeof registrarActividadUsuario === 'function') registrarActividadUsuario('principal', true);
   if(desdeLoginManual) ofrecerBiometriaPrimerInicio();
   else verificarBloqueoBiometricoAlEntrar();
   if(CURRENT_USER){
@@ -474,7 +475,7 @@ document.addEventListener('click', e=>{
 });
 
 // ── FASE 2: PERFIL (4 PESTAÑAS), BIOMETRÍA, SOPORTE Y PWA ──
-const WOLTROL_VERSION = 'v7.1';
+const WOLTROL_VERSION = 'v7.2';
 let _bioUnlockedThisSession = false;
 
 function _esMovil(){
@@ -780,6 +781,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
   _deferredPwaPrompt = e;
   mostrarBannerPwaSiAplica();
   if(typeof cargarBannerPromoUsuario === 'function') cargarBannerPromoUsuario();
+  if(typeof registrarActividadUsuario === 'function') registrarActividadUsuario('principal', true);
 });
 
 function mostrarBannerPwaSiAplica(){

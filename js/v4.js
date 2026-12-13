@@ -1859,6 +1859,13 @@
     document.getElementById('woltrol-tour-overlay').style.display = 'flex';
     _renderPasoTour();
   };
+function _obtenerTargetVisible(selector){
+    const candidatos = Array.from(document.querySelectorAll(selector));
+    return candidatos.find(el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    }) || candidatos[0] || null;
+  }
 
   function _renderPasoTour(){
     _limpiarHighlightTour();
@@ -1871,7 +1878,7 @@
     if(id('tour-body')) id('tour-body').textContent = step.cuerpo;
     if(id('tour-plan-note')) id('tour-plan-note').textContent = step.freeNota;
 
-    const target = document.querySelector(step.selector);
+    const target = _obtenerTargetVisible(step.selector);
     let cl = document.getElementById('woltrol-tour-spotlight-clone');
     if(!cl){
       cl = document.createElement('div');
@@ -1880,21 +1887,38 @@
     }
     if(target){
       target.classList.add('woltrol-tour-highlight');
-      try { target.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch(_){}
-      const r = target.getBoundingClientRect();
-      if(r.width > 0 && r.height > 0){
-        const isNav = target.classList.contains('sb-tab') || target.classList.contains('mbn-item');
-        cl.style.display = isNav ? 'flex' : 'block';
-        cl.style.alignItems = isNav ? 'center' : '';
-        cl.style.gap = isNav ? '8px' : '';
-        cl.style.padding = isNav ? '6px 10px' : '12px';
-        cl.style.left = `${Math.max(8, r.left - 4)}px`;
-        cl.style.top = `${Math.max(8, r.top - 4)}px`;
-        cl.style.width = `${Math.min(window.innerWidth - 16, r.width + 8)}px`;
-        cl.style.height = `${Math.min(280, r.height + 8)}px`;
-        cl.innerHTML = target.innerHTML;
-      }
+      try { target.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); } catch(_){}
+      setTimeout(() => {
+        if(!_tourActive) return;
+        const r = target.getBoundingClientRect();
+        if(r.width > 0 && r.height > 0){
+          const isMobileNav = target.classList.contains('mbn-item');
+          const isSidebarNav = target.classList.contains('sb-tab');
+          cl.style.display = (isMobileNav || isSidebarNav) ? 'flex' : 'block';
+          cl.style.flexDirection = isMobileNav ? 'column' : 'row';
+          cl.style.alignItems = 'center';
+          cl.style.justifyContent = isMobileNav ? 'center' : 'flex-start';
+          cl.style.gap = isMobileNav ? '3px' : '8px';
+          cl.style.padding = (isMobileNav || isSidebarNav) ? '6px 10px' : '12px';
+          cl.style.left = `${Math.max(8, Math.min(window.innerWidth - r.width - 12, r.left - 4))}px`;
+          cl.style.top = `${Math.max(8, r.top - 4)}px`;
+          cl.style.width = `${Math.min(window.innerWidth - 16, r.width + 8)}px`;
+          cl.style.height = `${Math.min(260, r.height + 8)}px`;
+          cl.style.boxSizing = 'border-box';
+          cl.innerHTML = target.innerHTML;
+        }
+      }, 120);
     }
+
+    const prevBtn = id('tour-btn-prev');
+    if(prevBtn) prevBtn.disabled = _tourIdx === 0;
+    const nextBtn = id('tour-btn-next');
+    if(nextBtn) nextBtn.textContent = (_tourIdx === TOUR_STEPS.length - 1) ? 'Finalizar (Ok)' : 'Ok';
+  }
+
+  window.addEventListener('resize', () => {
+    if(_tourActive) _renderPasoTour();
+  });
 
     const prevBtn = id('tour-btn-prev');
     if(prevBtn) prevBtn.disabled = _tourIdx === 0;

@@ -459,6 +459,7 @@ function mostrarApp(desdeLoginManual=false){
           <button onclick="abrirConfig()" class="pm-item">Configuración</button>
           ${esAdmin ? '<button onclick="abrirAdmin()" class="pm-item" style="color:var(--amber)">Panel de admin</button>' : ''}
           <div style="border-top:1px solid var(--border);margin:4px 0"></div>
+          <button onclick="abrirModalOpinion('menu')" class="pm-item" style="color:var(--teal)">Opiniones / Bug</button>
           <button onclick="cerrarSesion()" class="pm-item" style="color:var(--red)">Cerrar sesión</button>
         </div>
       </div>`;

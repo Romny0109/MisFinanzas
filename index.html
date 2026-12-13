@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="img/woltrol-wolf.png">
 <link rel="apple-touch-icon" sizes="180x180" href="img/woltrol-apple-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/main.css?v=9.3">
+<link rel="stylesheet" href="css/main.css?v=9.5">
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 
@@ -974,21 +974,42 @@
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-hdr">
-              <span>Secciones más usadas de la app</span>
-              <span style="font-size:11px;color:var(--text3);text-transform:none;font-weight:500">Basado en aperturas de clientes</span>
+          <div class="adm-grid-2">
+            <div class="card" style="margin-bottom:0">
+              <div class="card-hdr">
+                <span>Secciones más usadas de la app</span>
+                <span style="font-size:11px;color:var(--text3);text-transform:none;font-weight:500">Basado en aperturas</span>
+              </div>
+              <div id="adm-sec-bars" class="adm-bars-list"></div>
             </div>
-            <div id="adm-sec-bars" class="adm-bars-list"></div>
+            <div class="card" style="margin-bottom:0">
+              <div class="card-hdr">
+                <span>Tendencia de Nuevos Usuarios por Mes</span>
+                <span style="font-size:11px;color:var(--text3);text-transform:none;font-weight:500">Comparativa mensual</span>
+              </div>
+              <div id="adm-dash-growth-bars" class="adm-bars-list"></div>
+            </div>
           </div>
         </div>
 
         <!-- ══ TAB 2: GASTOS PROPIOS Y VENTAS ══ -->
         <div class="adm-pane" id="apane-finanzas" style="display:none">
-          <div class="adm-kpis adm-kpis-3">
-            <div class="adm-kpi"><div class="adm-kpi-l">Ingresos del Mes</div><div class="adm-kpi-v g" id="adm-fin-ing">$0.00</div><div class="adm-kpi-s">Suscripciones aprobadas</div></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:12px;font-weight:700;color:var(--text2)">Mes a consultar:</span>
+              <select class="fi" id="adm-fin-mes-sel" onchange="admCambiarMesFinanzas(this.value)" style="width:auto;min-width:190px;padding:6px 10px;font-size:12.5px"></select>
+            </div>
+            <button type="button" class="btn btn-p btn-sm" onclick="admExportarReporteFinanzasPdf()">Exportar Reporte Finanzas PDF</button>
+          </div>
+          <div class="adm-kpis">
+            <div class="adm-kpi"><div class="adm-kpi-l">Ingresos Brutos (Sin Comisión)</div><div class="adm-kpi-v a" id="adm-fin-bruto">$0.00</div><div class="adm-kpi-s">Total vendido antes de MP</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Ingreso Real (Sin Comisión MP)</div><div class="adm-kpi-v b" id="adm-fin-ing">$0.00</div><div class="adm-kpi-s" id="adm-fin-com-sub">Comisión MP: -$0.00</div></div>
             <div class="adm-kpi"><div class="adm-kpi-l">Gastos App / Mes</div><div class="adm-kpi-v r" id="adm-fin-gas">$0.00</div><div class="adm-kpi-s">Corte mensual estimado</div></div>
-            <div class="adm-kpi"><div class="adm-kpi-l">Ganancia Neta Real</div><div class="adm-kpi-v b" id="adm-fin-net">$0.00</div><div class="adm-kpi-s">Margen del mes</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Ganancia Neta Real</div><div class="adm-kpi-v g" id="adm-fin-net">$0.00</div><div class="adm-kpi-s">Después de comisión y gastos</div></div>
+          </div>
+          <div class="card" style="margin-bottom:14px">
+            <div class="card-hdr"><span>Histórico de Ganancias y Ventas por Mes</span></div>
+            <div id="adm-fin-chart" style="display:flex;flex-direction:column;gap:8px"></div>
           </div>
 
           <div class="adm-grid-2">
@@ -1024,12 +1045,35 @@
 
         <!-- ══ TAB 3: USUARIOS (CONTEOS + SUPER FILTROS + TABLA COMPLETA) ══ -->
         <div class="adm-pane" id="apane-usuarios" style="display:none">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:12px;font-weight:700;color:var(--text2)">Mes analítico:</span>
+              <select class="fi" id="adm-usr-mes-sel" onchange="admCambiarMesUsuarios(this.value)" style="width:auto;min-width:190px;padding:6px 10px;font-size:12.5px"></select>
+            </div>
+            <button type="button" class="btn btn-p btn-sm" onclick="admExportarReporteUsuariosPdf()">Exportar Analítica Usuarios PDF</button>
+          </div>
           <div class="adm-kpis adm-kpis-5">
             <div class="adm-kpi"><div class="adm-kpi-l">Total Clientes</div><div class="adm-kpi-v" id="adm-u-tot">0</div></div>
             <div class="adm-kpi"><div class="adm-kpi-l">Pro de Paga</div><div class="adm-kpi-v b" id="adm-u-paga">0</div></div>
             <div class="adm-kpi"><div class="adm-kpi-l">Cortesías</div><div class="adm-kpi-v a" id="adm-u-cort">0</div></div>
             <div class="adm-kpi"><div class="adm-kpi-l">Por Vencer (7d)</div><div class="adm-kpi-v r" id="adm-u-vence">0</div></div>
             <div class="adm-kpi"><div class="adm-kpi-l">Plan Free</div><div class="adm-kpi-v" style="color:var(--text2)" id="adm-u-free">0</div></div>
+          </div>
+
+          <div class="adm-grid-2" style="margin-bottom:14px">
+            <div class="card" style="margin-bottom:0">
+              <div class="card-hdr"><span>Crecimiento Mensual (Nuevos vs Actuales)</span></div>
+              <div id="adm-usr-growth-chart"></div>
+            </div>
+            <div class="card" style="margin-bottom:0">
+              <div class="card-hdr"><span>Rendimiento por Promoción / Origen</span></div>
+              <div id="adm-usr-promos-chart"></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:14px">
+            <div class="card-hdr"><span>Popularidad de Secciones (Mes seleccionado)</span></div>
+            <div id="adm-usr-sec-chart" class="adm-bars-list"></div>
           </div>
 
           <div class="card">
@@ -1190,9 +1234,6 @@
           </div>
         </div>
       </div>
-    </main>
-
-
         <!-- ══ TAB 7: ANUNCIOS OBLIGATORIOS Y AVISOS GRANDES ══ -->
         <div class="adm-pane" id="apane-anuncios" style="display:none">
           <div class="card">
@@ -1223,10 +1264,12 @@
         <!-- ══ TAB 8: OPINIONES DE USUARIOS ══ -->
         <div class="adm-pane" id="apane-opiniones" style="display:none">
           <div class="card">
-            <div class="card-hdr"><span>Opiniones y sugerencias de usuarios</span></div>
+            <div class="card-hdr"><span>Opiniones, sugerencias y reportes de bugs</span></div>
             <div id="adm-opiniones-list"></div>
           </div>
         </div>
+      </div>
+    </main>
 
     <!-- BARRA INFERIOR MÓVIL ADMIN -->
     <nav class="adm-bottom-nav" aria-label="Navegación admin móvil">
@@ -2376,33 +2419,44 @@
 </div>
 
 
-<!-- Modal: Opiniones para mejorar la app -->
+<!-- Modal: Opiniones, sugerencias y reporte de bugs -->
 <div class="overlay" id="m-opinion" style="z-index:9996">
   <div class="modal" style="max-width:460px">
     <div class="m-handle"></div>
-    <div class="m-title" id="op-modal-title">Opiniones para mejorar Woltrol</div>
+    <div class="m-title" id="op-modal-title">Opiniones y Mejoras — Woltrol</div>
     <div style="font-size:12.5px;color:var(--text2);margin-bottom:12px;line-height:1.45" id="op-modal-sub">
-      Cuéntanos qué te gustaría mejorar, qué función te ha servido o qué cambiarías en Woltrol.
+      Cuéntanos qué te gustaría mejorar, qué función te ha servido o reporta algún bug.
     </div>
     <div class="frow">
-      <div class="fg"><div class="fl">¿Qué tanto te está gustando? (1 a 5)</div>
-        <select class="fi" id="op-rating">
-          <option value="5" selected>5 — Excelente</option>
-          <option value="4">4 — Muy bien</option>
-          <option value="3">3 — Regular</option>
-          <option value="2">2 — Puede mejorar</option>
-          <option value="1">1 — Malo</option>
+      <div class="fg"><div class="fl">Tipo de comentario</div>
+        <select class="fi" id="op-tipo">
+          <option value="mejora" selected>¿Qué te gustaría mejorar?</option>
+          <option value="opinion">Opinión general de la app</option>
+          <option value="bug">Reportar un bug / falla</option>
         </select>
       </div>
     </div>
     <div class="frow">
-      <div class="fg"><div class="fl">Tu opinión o sugerencia</div>
-        <textarea class="fi" id="op-texto" rows="4" placeholder="Escribe aquí tus ideas para mejorar la app..."></textarea>
+      <div class="fg">
+        <div class="fl">Calificación (1 a 5 estrellas)</div>
+        <input type="hidden" id="op-rating" value="5">
+        <div id="op-stars-row" style="display:flex;gap:8px;margin-top:4px;font-size:26px;cursor:pointer;user-select:none">
+          <span data-star="1" onclick="setOpinionStar(1)" style="color:#FBBF24">★</span>
+          <span data-star="2" onclick="setOpinionStar(2)" style="color:#FBBF24">★</span>
+          <span data-star="3" onclick="setOpinionStar(3)" style="color:#FBBF24">★</span>
+          <span data-star="4" onclick="setOpinionStar(4)" style="color:#FBBF24">★</span>
+          <span data-star="5" onclick="setOpinionStar(5)" style="color:#FBBF24">★</span>
+        </div>
+      </div>
+    </div>
+    <div class="frow">
+      <div class="fg"><div class="fl">Detalle</div>
+        <textarea class="fi" id="op-texto" rows="4" placeholder="Escribe aquí qué mejorarías o qué bug encontraste..."></textarea>
       </div>
     </div>
     <div class="m-footer">
-      <button type="button" class="btn btn-g" style="flex:1" onclick="closeModal('m-opinion')">Después</button>
-      <button type="button" class="btn btn-p" style="flex:2;justify-content:center" onclick="enviarOpinionUsuario()">Enviar opinión</button>
+      <button type="button" class="btn btn-g" style="flex:1" onclick="closeModal('m-opinion')">Cancelar</button>
+      <button type="button" class="btn btn-p" style="flex:2;justify-content:center" onclick="enviarOpinionUsuario()">Enviar comentario</button>
     </div>
   </div>
 </div>
@@ -2465,10 +2519,10 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="js/main.js?v=9.3"></script>
-<script src="js/auth.js?v=9.3"></script>
-<script src="js/v4.js?v=9.3"></script>
-<script src="js/admin.js?v=9.3"></script>
+<script src="js/main.js?v=9.5"></script>
+<script src="js/auth.js?v=9.5"></script>
+<script src="js/v4.js?v=9.5"></script>
+<script src="js/admin.js?v=9.5"></script>
 
 <script>
 if ('serviceWorker' in navigator) {

@@ -1006,7 +1006,20 @@
   };
 
 
-  // ── WOLTROL v9.0: COMISIONES REALES, DEDUPLICACIÓN, ANUNCIOS Y OPINIONES ──
+  // ── WOLTROL v9.5: FÓRMULA EXACTA MP MÉXICO (IVA INCLUIDO), HISTÓRICO MENSUAL, GRÁFICAS Y PDF ──
+  const MESES_LARGO = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  let _selMesFin = '';
+  let _selMesUsr = '';
+  let _admHistMensual = [];
+
+  function _mesKeyFromDate(d){
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  }
+  function _mesLabelFromKey(key){
+    const [y, m] = key.split('-');
+    return `${MESES_LARGO[(parseInt(m,10)||1)-1]} ${y}`;
+  }
+
   function _calcComisionYNeto(p){
     const bruto = Number(p.monto_mxn || 0);
     if(p.monto_neto_mxn != null && !isNaN(Number(p.monto_neto_mxn))){
@@ -1019,10 +1032,11 @@
       const neto = Math.max(0, Number((bruto - com).toFixed(2)));
       return { bruto, comision: com, neto };
     }
-    // Calibración observada: en $10 neto ≈ $4.95 (comisión ≈ $5.05); en $11 neto ≈ $5.91 (comisión ≈ $5.09)
-    // Aproximación por tramo: si bruto <= 15, comisión ≈ 4.65 + bruto * 0.04; si mayor, ≈ bruto * 0.042 + 4.25
-    const comEst = bruto <= 0 ? 0 : (bruto <= 15 ? (4.65 + bruto * 0.04) : (bruto * 0.042 + 4.25));
-    const comRed = Math.min(bruto, Number(comEst.toFixed(2)));
+    // Fórmula exacta Mercado Pago México con 16% de IVA sobre comisión fija ($4.00 + IVA = $4.64) + tasa variable (3.49% + IVA = 4.0484%)
+    const comFijaConIva = 4.00 * 1.16;       // $4.64 MXN
+    const tasaVarConIva = 0.0349 * 1.16;     // 4.0484%
+    const comExacta = bruto <= 0 ? 0 : (comFijaConIva + bruto * tasaVarConIva);
+    const comRed = Math.min(bruto, Number(comExacta.toFixed(2)));
     const netoRed = Math.max(0, Number((bruto - comRed).toFixed(2)));
     return { bruto, comision: comRed, neto: netoRed };
   }
@@ -1038,14 +1052,50 @@
     });
   }
 
-  const _origCalcIngGas = _calcIngresosYGastosMes;
-  _calcIngresosYGastosMes = function(){
-    const base = _origCalcIngGas();
-    const ahora = new Date(), mesAct = ahora.getMonth(), anioAct = ahora.getFullYear();
-    const unicosMes = _pagosAcreditadosUnicos().filter(p => {
-      const d = new Date(p.creado_en);
-      return d.getMonth() === mesAct && d.getFullYear() === anioAct;
+  function _obtenerMesesDisponibles(){
+    const keys = new Set();
+    const ahoraKey = _mesKeyFromDate(new Date());
+    keys.add(ahoraKey);
+    _pagosAcreditadosUnicos().forEach(p => {
+      if(p.creado_en) keys.add(_mesKeyFromDate(new Date(p.creado_en)));
     });
+    (_admPerfiles || []).forEach(u => {
+      const f = u.creado_en || u.created_at;
+      if(f) keys.add(_mesKeyFromDate(new Date(f)));
+    });
+    (_admHistMensual || []).forEach(h => {
+      if(h.mes_key) keys.add(h.mes_key);
+    });
+    return Array.from(keys).sort().reverse();
+  }
+
+  function _poblarSelectoresMes(){
+    const meses = _obtenerMesesDisponibles();
+    const ahoraKey = _mesKeyFromDate(new Date());
+    if(!_selMesFin || !meses.includes(_selMesFin)) _selMesFin = ahoraKey;
+    if(!_selMesUsr || !meses.includes(_selMesUsr)) _selMesUsr = ahoraKey;
+
+    ['adm-fin-mes-sel', 'adm-usr-mes-sel'].forEach(sid => {
+      const sel = id(sid);
+      if(!sel) return;
+      const cur = sid === 'adm-fin-mes-sel' ? _selMesFin : _selMesUsr;
+      sel.innerHTML = meses.map(k => `<option value="${k}" ${k===cur?'selected':''}>${_mesLabelFromKey(k)}${k===ahoraKey?' (Actual)':''}</option>`).join('');
+    });
+  }
+
+  window.admCambiarMesFinanzas = function(k){
+    _selMesFin = k;
+    admRenderFinanzas();
+  };
+
+  window.admCambiarMesUsuarios = function(k){
+    _selMesUsr = k;
+    admRenderAnaliticaUsuarios();
+  };
+
+  function _calcIngresosYGastosMes(mesKeyTarget = null){
+    const targetKey = mesKeyTarget || _mesKeyFromDate(new Date());
+    const unicosMes = _pagosAcreditadosUnicos().filter(p => _mesKeyFromDate(new Date(p.creado_en)) === targetKey);
     let brutoMes = 0, comisionMes = 0, netoMes = 0;
     unicosMes.forEach(p => {
       const c = _calcComisionYNeto(p);
@@ -1055,45 +1105,152 @@
     });
     const gasMes = _admGastos.filter(g => g.activo !== false).reduce((a, g) => a + _gastoMensualEq(g), 0);
     return {
-      ...base,
       pagosMes: unicosMes,
       brutoMes,
       comisionMes,
       netoRealCuenta: netoMes,
       ingMes: netoMes,
+      gasMes,
       neta: netoMes - gasMes
     };
-  };
+  }
 
-  const _origRenderFinanzas = admRenderFinanzas;
+  // Sincronizar snapshot mensual actual en admin_historial_mensual para histórico permanente
+  async function _sincronizarSnapshotMensualActual(){
+    try {
+      const ahoraKey = _mesKeyFromDate(new Date());
+      const fin = _calcIngresosYGastosMes(ahoraKey);
+      const clientes = _admPerfiles.filter(u => u.rol === 'user' && !u.baja_permanente && ((u.total_sesiones && Number(u.total_sesiones) > 0) || u.ultima_actividad));
+      const nuevosMes = clientes.filter(u => _mesKeyFromDate(new Date(u.creado_en || u.created_at || Date.now())) === ahoraKey).length;
+      const activosMes = clientes.filter(u => u.ultima_actividad && _mesKeyFromDate(new Date(u.ultima_actividad)) === ahoraKey).length;
+      let nPaga = 0, nCort = 0, nFree = 0;
+      const secConteo = {};
+      clientes.forEach(u => {
+        const t = _tipoPlan(u);
+        if(t === 'pago') nPaga++;
+        else if(t === 'cortesia' || t === 'vitalicio') nCort++;
+        else nFree++;
+        const uso = u.secciones_uso || {};
+        Object.keys(uso).forEach(k => { secConteo[k] = (secConteo[k] || 0) + (parseInt(uso[k], 10) || 0); });
+      });
+      const promosConteo = {};
+      _pagosAcreditadosUnicos().forEach(p => {
+        if(_mesKeyFromDate(new Date(p.creado_en)) === ahoraKey){
+          const prObj = _admPromos.find(x => String(x.id) === String(p.promo_id));
+          const label = prObj ? prObj.titulo : 'Precio regular';
+          promosConteo[label] = (promosConteo[label] || 0) + 1;
+        }
+      });
+
+      await supa.from('admin_historial_mensual').upsert({
+        mes_key: ahoraKey,
+        mes_label: _mesLabelFromKey(ahoraKey),
+        bruto_mxn: fin.brutoMes,
+        comision_mp_mxn: fin.comisionMes,
+        neto_cuenta_mxn: fin.netoRealCuenta,
+        gastos_app_mxn: fin.gasMes,
+        ganancia_neta_mxn: fin.neta,
+        total_clientes: clientes.length,
+        nuevos_mes: nuevosMes,
+        activos_mes: activosMes,
+        pro_paga: nPaga,
+        cortesias: nCort,
+        free_count: nFree,
+        secciones_json: secConteo,
+        promos_json: promosConteo,
+        actualizado_en: new Date().toISOString()
+      }, { onConflict: 'mes_key' });
+    } catch(_){}
+  }
+
   admRenderFinanzas = function(){
-    _origRenderFinanzas();
-    const { pagosMes, brutoMes, comisionMes, netoRealCuenta, gasMes, neta } = _calcIngresosYGastosMes();
-    if(id('adm-fin-ing')) id('adm-fin-ing').textContent = mxn(netoRealCuenta);
+    _poblarSelectoresMes();
+    const ahoraKey = _mesKeyFromDate(new Date());
+    const targetKey = _selMesFin || ahoraKey;
+    const snap = targetKey !== ahoraKey ? _admHistMensual.find(h => h.mes_key === targetKey) : null;
+    const calc = _calcIngresosYGastosMes(targetKey);
+
+    const bruto = snap ? Number(snap.bruto_mxn || 0) : calc.brutoMes;
+    const comision = snap ? Number(snap.comision_mp_mxn || 0) : calc.comisionMes;
+    const netoCuenta = snap ? Number(snap.neto_cuenta_mxn || 0) : calc.netoRealCuenta;
+    const gastos = snap ? Number(snap.gastos_app_mxn || 0) : calc.gasMes;
+    const neta = snap ? Number(snap.ganancia_neta_mxn || 0) : calc.neta;
+
+    if(id('adm-fin-bruto')) id('adm-fin-bruto').textContent = mxn(bruto);
+    if(id('adm-fin-ing')) id('adm-fin-ing').textContent = mxn(netoCuenta);
+    if(id('adm-fin-com-sub')) id('adm-fin-com-sub').textContent = `Comisión MP: -${mxn(comision)}`;
+    if(id('adm-fin-gas')) id('adm-fin-gas').textContent = mxn(gastos);
     if(id('adm-fin-net')){
       id('adm-fin-net').textContent = (neta < 0 ? '-' : '') + mxn(neta);
       id('adm-fin-net').className = 'adm-kpi-v ' + (neta >= 0 ? 'g' : 'r');
     }
+
+    // Gráfica histórica mensual de finanzas
+    const finChart = id('adm-fin-chart');
+    if(finChart){
+      const meses = _obtenerMesesDisponibles().slice(0, 6).reverse();
+      const series = meses.map(mk => {
+        if(mk === ahoraKey){
+          const c = _calcIngresosYGastosMes(mk);
+          return { key: mk, lbl: _mesLabelFromKey(mk), bruto: c.brutoMes, neto: c.netoRealCuenta, neta: c.neta };
+        }
+        const s = _admHistMensual.find(h => h.mes_key === mk);
+        const c = _calcIngresosYGastosMes(mk);
+        return {
+          key: mk,
+          lbl: _mesLabelFromKey(mk),
+          bruto: s ? Number(s.bruto_mxn||0) : c.brutoMes,
+          neto: s ? Number(s.neto_cuenta_mxn||0) : c.netoRealCuenta,
+          neta: s ? Number(s.ganancia_neta_mxn||0) : c.neta
+        };
+      });
+      const maxVal = Math.max(1, ...series.map(x => Math.max(x.bruto, x.neto)));
+      finChart.innerHTML = series.map(s => {
+        const wBruto = Math.round((s.bruto / maxVal) * 100);
+        const wNeto = Math.round((s.neto / maxVal) * 100);
+        return `<div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px">
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px">
+            <strong>${s.lbl}</strong>
+            <span style="font-family:var(--mono);font-size:11.5px">Bruto: <strong style="color:var(--amber)">${mxn(s.bruto)}</strong> · En cuenta: <strong style="color:var(--blue)">${mxn(s.neto)}</strong> · Neta: <strong style="color:var(--green)">${mxn(s.neta)}</strong></span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <div style="height:6px;background:var(--bg4);border-radius:4px;overflow:hidden"><div style="height:100%;width:${wBruto}%;background:var(--amber)"></div></div>
+            <div style="height:6px;background:var(--bg4);border-radius:4px;overflow:hidden"><div style="height:100%;width:${wNeto}%;background:var(--green)"></div></div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    const freqLbls = { semanal:'Semanal', quincenal:'Quincenal', mensual:'Mensual', anual:'Anual', unico:'Pago único' };
+    const gList = id('adm-gastos-list');
+    if(gList){
+      gList.innerHTML = !_admGastos.length ? '<div class="empty" style="padding:14px">Sin gastos registrados aún.</div>' : _admGastos.map(g => {
+        const m = parseFloat(g.monto || 0), eq = _gastoMensualEq(g);
+        const sub = (g.frecuencia === 'mensual' || g.frecuencia === 'unico') ? `${freqLbls[g.frecuencia]||g.frecuencia} · ${mxn(m)}` : `${freqLbls[g.frecuencia]||g.frecuencia} · ${mxn(m)} (≈ ${mxn(eq)}/mes)`;
+        return `<div class="adm-row-card"><div><div style="font-size:13px;font-weight:700">${g.concepto}</div><div style="font-size:11px;color:var(--text3)">${sub}</div></div><button type="button" class="btn btn-danger btn-sm" onclick="admBorrarGasto(${g.id})">×</button></div>`;
+      }).join('');
+    }
+
     const pList = id('adm-pagos-list');
     if(pList){
       const compHeader = `<div class="adm-row-card" style="background:rgba(79,142,247,.08);border-color:rgba(79,142,247,.35);margin-bottom:10px">
         <div style="width:100%">
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--blue);margin-bottom:6px">Comparativa Ventas vs. Real en Cuenta (Pagos Acreditados)</div>
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>Total vendido (bruto):</span><strong style="font-family:var(--mono)">${mxn(brutoMes)}</strong></div>
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>Comisión Mercado Pago:</span><strong style="font-family:var(--mono);color:var(--amber)">-${mxn(comisionMes)}</strong></div>
-          <div style="display:flex;justify-content:space-between;font-size:13px;border-top:1px solid var(--border);padding-top:4px"><span>Real en tu cuenta:</span><strong style="font-family:var(--mono);color:var(--green)">${mxn(netoRealCuenta)}</strong></div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--blue);margin-bottom:6px">Comparativa Ventas vs. Real en Cuenta (${_mesLabelFromKey(targetKey)})</div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>Total vendido (sin descontar comisión):</span><strong style="font-family:var(--mono);color:var(--amber)">${mxn(bruto)}</strong></div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>Comisión Mercado Pago (con IVA):</span><strong style="font-family:var(--mono);color:var(--red)">-${mxn(comision)}</strong></div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;border-top:1px solid var(--border);padding-top:4px"><span>Real en tu cuenta:</span><strong style="font-family:var(--mono);color:var(--green)">${mxn(netoCuenta)}</strong></div>
         </div>
       </div>`;
-      if(!pagosMes.length){
-        pList.innerHTML = compHeader + '<div class="empty" style="padding:14px">Sin pagos acreditados este mes.</div>';
+      if(!calc.pagosMes.length){
+        pList.innerHTML = compHeader + '<div class="empty" style="padding:14px">Sin pagos acreditados en este mes.</div>';
       } else {
-        pList.innerHTML = compHeader + pagosMes.map(p => {
+        pList.innerHTML = compHeader + calc.pagosMes.map(p => {
           const c = _calcComisionYNeto(p);
           const f = new Date(p.creado_en).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' });
           return `<div class="adm-row-card">
             <div>
               <div style="font-size:12.5px;font-weight:700">${p.email}</div>
-              <div style="font-size:11px;color:var(--text3)">${f} · ${p.plan.toUpperCase()} (${p.periodo}) · Vendido: ${mxn(c.bruto)} · Com: -${mxn(c.comision)}</div>
+              <div style="font-size:11px;color:var(--text3)">${f} · ${p.plan.toUpperCase()} (${p.periodo}) · Vendido: ${mxn(c.bruto)} · Com MP: -${mxn(c.comision)}</div>
             </div>
             <div style="text-align:right">
               <div style="font-size:13px;font-weight:800;color:var(--green);font-family:var(--mono)">+${mxn(c.neto)}</div>
@@ -1105,13 +1262,183 @@
     }
   };
 
+  function admRenderAnaliticaUsuarios(){
+    _poblarSelectoresMes();
+    const ahoraKey = _mesKeyFromDate(new Date());
+    const targetKey = _selMesUsr || ahoraKey;
+    const clientesActivos = _admPerfiles.filter(u => u.rol === 'user' && !u.baja_permanente && ((u.total_sesiones && Number(u.total_sesiones) > 0) || u.ultima_actividad));
+
+    const meses = _obtenerMesesDisponibles().slice(0, 6).reverse();
+    const growthSeries = meses.map(mk => {
+      const nuevos = clientesActivos.filter(u => _mesKeyFromDate(new Date(u.creado_en || u.created_at || Date.now())) === mk).length;
+      const snap = _admHistMensual.find(h => h.mes_key === mk);
+      return {
+        key: mk,
+        lbl: _mesLabelFromKey(mk),
+        nuevos: snap && mk !== ahoraKey ? Number(snap.nuevos_mes || nuevos) : nuevos,
+        total: snap && mk !== ahoraKey ? Number(snap.total_clientes || clientesActivos.length) : clientesActivos.length
+      };
+    });
+
+    const gChart = id('adm-usr-growth-chart');
+    if(gChart){
+      const maxN = Math.max(1, ...growthSeries.map(x => x.nuevos));
+      gChart.innerHTML = growthSeries.map((s, idx) => {
+        const prev = idx > 0 ? growthSeries[idx - 1].nuevos : s.nuevos;
+        const diff = s.nuevos - prev;
+        const trend = idx === 0 ? '' : (diff >= 0 ? `<span style="color:var(--green)">▲ +${diff}</span>` : `<span style="color:var(--red)">▼ ${diff}</span>`);
+        const pct = Math.round((s.nuevos / maxN) * 100);
+        return `<div class="adm-bar-item" style="margin-bottom:8px">
+          <div class="adm-bar-top"><span>${s.lbl} ${trend}</span><strong style="font-family:var(--mono)">+${s.nuevos} nuevos (Total: ${s.total})</strong></div>
+          <div class="adm-bar-track"><div class="adm-bar-fill" style="width:${pct}%;background:${diff < 0 && idx > 0 ? 'var(--red)' : 'var(--blue)'}"></div></div>
+        </div>`;
+      }).join('');
+    }
+
+    const dashGrowth = id('adm-dash-growth-bars');
+    if(dashGrowth && gChart) dashGrowth.innerHTML = gChart.innerHTML;
+
+    // Rendimiento por Promoción
+    const pChart = id('adm-usr-promos-chart');
+    if(pChart){
+      const pagosMes = _pagosAcreditadosUnicos().filter(p => _mesKeyFromDate(new Date(p.creado_en)) === targetKey);
+      const conteo = {};
+      pagosMes.forEach(p => {
+        const pr = _admPromos.find(x => String(x.id) === String(p.promo_id));
+        const name = pr ? pr.titulo : 'Suscripción regular';
+        conteo[name] = (conteo[name] || 0) + 1;
+      });
+      const entries = Object.entries(conteo).sort((a, b) => b[1] - a[1]);
+      if(!entries.length){
+        pChart.innerHTML = '<div class="empty" style="padding:14px">Sin conversiones con promo registradas en este mes.</div>';
+      } else {
+        const maxP = Math.max(1, entries[0][1]);
+        pChart.innerHTML = entries.map(([lbl, v]) => {
+          const w = Math.round((v / maxP) * 100);
+          return `<div class="adm-bar-item" style="margin-bottom:8px">
+            <div class="adm-bar-top"><span>${lbl}</span><strong style="font-family:var(--mono)">${v} usuario(s)</strong></div>
+            <div class="adm-bar-track"><div class="adm-bar-fill" style="width:${w}%;background:var(--amber)"></div></div>
+          </div>`;
+        }).join('');
+      }
+    }
+
+    // Popularidad de secciones en el mes
+    const sChart = id('adm-usr-sec-chart');
+    if(sChart){
+      const snap = targetKey !== ahoraKey ? _admHistMensual.find(h => h.mes_key === targetKey) : null;
+      const conteo = (snap && snap.secciones_json) ? { ...snap.secciones_json } : {};
+      if(!snap){
+        clientesActivos.forEach(u => {
+          const uso = u.secciones_uso || {};
+          Object.keys(uso).forEach(k => { conteo[k] = (conteo[k] || 0) + (parseInt(uso[k], 10) || 0); });
+        });
+      }
+      const nombres = { principal:'Principal', compras:'Compras TDC', tdc:'Tarjetas (TDC)', msi:'MSI', servicios:'Servicios', deudas:'Deudas y Tandas', otros:'Otros Gastos', ahorro:'Ahorro', extras:'Extras', divisas:'Divisas (USD)' };
+      const entries = Object.entries(conteo).sort((a, b) => b[1] - a[1]);
+      if(!entries.length){
+        sChart.innerHTML = '<div class="empty" style="padding:14px">Sin visitas registradas en este mes.</div>';
+      } else {
+        const maxV = Math.max(1, entries[0][1]);
+        const totV = entries.reduce((a, x) => a + x[1], 0);
+        sChart.innerHTML = entries.map(([k, v]) => {
+          const w = Math.round((v / maxV) * 100), pct = Math.round((v / totV) * 100);
+          return `<div class="adm-bar-item"><div class="adm-bar-top"><span>${nombres[k] || k}</span><strong style="font-family:var(--mono)">${v} visitas (${pct}%)</strong></div><div class="adm-bar-track"><div class="adm-bar-fill" style="width:${w}%;background:var(--purple)"></div></div></div>`;
+        }).join('');
+      }
+    }
+  }
+
+  // Exportar PDF de Finanzas con gráficas
+  window.admExportarReporteFinanzasPdf = async function(){
+    const targetKey = _selMesFin || _mesKeyFromDate(new Date());
+    const calc = _calcIngresosYGastosMes(targetKey);
+    const snap = targetKey !== _mesKeyFromDate(new Date()) ? _admHistMensual.find(h => h.mes_key === targetKey) : null;
+    const bruto = snap ? Number(snap.bruto_mxn || 0) : calc.brutoMes;
+    const com = snap ? Number(snap.comision_mp_mxn || 0) : calc.comisionMes;
+    const neto = snap ? Number(snap.neto_cuenta_mxn || 0) : calc.netoRealCuenta;
+    const gas = snap ? Number(snap.gastos_app_mxn || 0) : calc.gasMes;
+    const neta = snap ? Number(snap.ganancia_neta_mxn || 0) : calc.neta;
+
+    const rowsHtml = calc.pagosMes.map(p => {
+      const c = _calcComisionYNeto(p);
+      return `<tr><td>${p.email}</td><td>${p.plan.toUpperCase()} (${p.periodo})</td><td style="text-align:right">${mxn(c.bruto)}</td><td style="text-align:right;color:#b45309">-${mxn(c.comision)}</td><td style="text-align:right;color:#059669;font-weight:700">${mxn(c.neto)}</td></tr>`;
+    }).join('') || '<tr><td colspan="5" style="text-align:center;color:#64748b">Sin pagos en este mes</td></tr>';
+
+    const win = window.open('', '_blank');
+    if(!win){ alert('Activa las ventanas emergentes para generar el PDF.'); return; }
+    win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Reporte Finanzas Woltrol — ${_mesLabelFromKey(targetKey)}</title>
+      <style>
+        body{font-family:system-ui,sans-serif;padding:24px;color:#0f172a;background:#fff}
+        h1{font-size:20px;margin-bottom:4px} .sub{color:#475569;font-size:12px;margin-bottom:18px}
+        .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+        .box{border:1px solid #cbd5e1;border-radius:8px;padding:10px}
+        .lbl{font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700}
+        .val{font-size:18px;font-weight:800;margin-top:4px}
+        table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+        th,td{border-bottom:1px solid #e2e8f0;padding:8px;text-align:left}
+        th{background:#f8fafc;font-size:10px;text-transform:uppercase;color:#475569}
+        @media print{.no-print{display:none}}
+      </style></head><body>
+      <button class="no-print" onclick="window.print()" style="float:right;padding:8px 14px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer">Guardar PDF / Imprimir</button>
+      <h1>Woltrol — Reporte Financiero (${_mesLabelFromKey(targetKey)})</h1>
+      <div class="sub">Generado el ${new Date().toLocaleDateString('es-MX')}</div>
+      <div class="grid">
+        <div class="box"><div class="lbl">Bruto Sin Comisión</div><div class="val">${mxn(bruto)}</div></div>
+        <div class="box"><div class="lbl">Neto En Cuenta (-Com MP)</div><div class="val" style="color:#2563eb">${mxn(neto)}</div></div>
+        <div class="box"><div class="lbl">Gastos Operativos</div><div class="val" style="color:#dc2626">${mxn(gas)}</div></div>
+        <div class="box"><div class="lbl">Ganancia Neta Real</div><div class="val" style="color:#059669">${mxn(neta)}</div></div>
+      </div>
+      <h3>Detalle de Ventas Acreditadas</h3>
+      <table><thead><tr><th>Usuario</th><th>Plan</th><th style="text-align:right">Bruto</th><th style="text-align:right">Comisión MP</th><th style="text-align:right">Neto Cuenta</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+    </body></html>`);
+    win.document.close();
+  };
+
+  // Exportar PDF de Analítica de Usuarios con gráficas
+  window.admExportarReporteUsuariosPdf = function(){
+    const targetKey = _selMesUsr || _mesKeyFromDate(new Date());
+    const clientes = _admPerfiles.filter(u => u.rol === 'user' && !u.baja_permanente && ((u.total_sesiones && Number(u.total_sesiones) > 0) || u.ultima_actividad));
+    const nuevos = clientes.filter(u => _mesKeyFromDate(new Date(u.creado_en || u.created_at || Date.now())) === targetKey).length;
+    const secHtml = id('adm-usr-sec-chart')?.innerHTML || '';
+    const growthHtml = id('adm-usr-growth-chart')?.innerHTML || '';
+
+    const win = window.open('', '_blank');
+    if(!win){ alert('Activa las ventanas emergentes para generar el PDF.'); return; }
+    win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Analítica Usuarios Woltrol — ${_mesLabelFromKey(targetKey)}</title>
+      <style>
+        body{font-family:system-ui,sans-serif;padding:24px;color:#0f172a;background:#fff}
+        h1{font-size:20px;margin-bottom:4px} .sub{color:#475569;font-size:12px;margin-bottom:18px}
+        .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+        .box{border:1px solid #cbd5e1;border-radius:8px;padding:10px}
+        .lbl{font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700}
+        .val{font-size:18px;font-weight:800;margin-top:4px}
+        .adm-bar-item{margin-bottom:8px}
+        .adm-bar-top{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px}
+        .adm-bar-track{height:8px;background:#e2e8f0;border-radius:4px;overflow:hidden}
+        .adm-bar-fill{height:100%;background:#4f46e5}
+        @media print{.no-print{display:none}}
+      </style></head><body>
+      <button class="no-print" onclick="window.print()" style="float:right;padding:8px 14px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer">Guardar PDF / Imprimir</button>
+      <h1>Woltrol — Analítica de Usuarios (${_mesLabelFromKey(targetKey)})</h1>
+      <div class="sub">Generado el ${new Date().toLocaleDateString('es-MX')}</div>
+      <div class="grid">
+        <div class="box"><div class="lbl">Total Clientes Verificados</div><div class="val">${clientes.length}</div></div>
+        <div class="box"><div class="lbl">Nuevos en ${_mesLabelFromKey(targetKey)}</div><div class="val" style="color:#2563eb">+${nuevos}</div></div>
+        <div class="box"><div class="lbl">Pro de Paga</div><div class="val" style="color:#059669">${clientes.filter(u=>_tipoPlan(u)==='pago').length}</div></div>
+      </div>
+      <h3>Crecimiento Mensual</h3>${growthHtml}
+      <h3 style="margin-top:16px">Popularidad de Secciones</h3>${secHtml}
+    </body></html>`);
+    win.document.close();
+  };
+
   // Filtrar no verificados del conteo activo principal y darles su propio chip
   const _origRenderUsuarios = window.admRenderUsuarios;
   window.admRenderUsuarios = function(){
     const tbody = id('adm-clientes-tbody'); if(!tbody) return;
     const todosClientes = _admPerfiles.filter(u => u.rol === 'user' && !u.baja_permanente);
     const noVerif = todosClientes.filter(u => (!u.total_sesiones || Number(u.total_sesiones) === 0) && !u.ultima_actividad);
-    const clientes = todosClientes.filter(u => !noVerif.includes(u));
 
     if(_usrFilter === 'no_verificados'){
       const q = (id('adm-usr-search')?.value || '').trim().toLowerCase();
@@ -1134,11 +1461,11 @@
       return;
     }
 
-    // Reemplazar temporalmente _admPerfiles solo para el conteo de clientes activos
     const backupPerfiles = _admPerfiles;
     _admPerfiles = _admPerfiles.filter(u => !noVerif.includes(u));
     _origRenderUsuarios();
     _admPerfiles = backupPerfiles;
+    admRenderAnaliticaUsuarios();
   };
 
   // Anuncios y Opiniones en Admin
@@ -1147,14 +1474,19 @@
 
   async function _cargarAnunciosYOpinionesAdmin(){
     try {
-      const [anR, opR] = await Promise.all([
+      const [anR, opR, hmR] = await Promise.all([
         supa.from('admin_anuncios').select('*').order('creado_en', { ascending: false }).limit(30),
-        supa.from('opiniones_app').select('*').order('creado_en', { ascending: false }).limit(50)
+        supa.from('opiniones_app').select('*').order('creado_en', { ascending: false }).limit(50),
+        supa.from('admin_historial_mensual').select('*').order('mes_key', { ascending: false }).limit(24)
       ]);
       _admAnuncios = anR.data || [];
       _admOpiniones = opR.data || [];
+      _admHistMensual = hmR.data || [];
       _renderAnunciosAdmin();
       _renderOpinionesAdmin();
+      await _sincronizarSnapshotMensualActual();
+      admRenderFinanzas();
+      admRenderAnaliticaUsuarios();
     } catch(_){}
   }
 
@@ -1176,14 +1508,15 @@
 
   function _renderOpinionesAdmin(){
     const el = id('adm-opiniones-list'); if(!el) return;
-    if(!_admOpiniones.length){ el.innerHTML = '<div class="empty">Aún no hay opiniones de usuarios.</div>'; return; }
+    if(!_admOpiniones.length){ el.innerHTML = '<div class="empty">Aún no hay opiniones ni reportes de usuarios.</div>'; return; }
     el.innerHTML = _admOpiniones.map(o => {
       const f = new Date(o.creado_en).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' });
+      const stars = '★'.repeat(Math.max(1, Math.min(5, o.calificacion || 5))) + '☆'.repeat(Math.max(0, 5 - (o.calificacion || 5)));
       return `<div class="adm-row-card">
         <div style="width:100%">
-          <div style="display:flex;justify-content:space-between;gap:8px">
-            <strong>${o.nombre || o.email || 'Usuario'} <span class="badge b">${o.plan_usuario||'FREE'}</span> <span class="badge a">★ ${o.calificacion}/5</span></strong>
-            <span style="font-size:11px;color:var(--text3)">${f} · ${o.origen==='dia_10'?'Día 10':'Menú'}</span>
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <strong>${o.nombre || o.email || 'Usuario'} <span class="badge b">${o.plan_usuario||'FREE'}</span> <span style="color:#FBBF24;letter-spacing:1px">${stars}</span></strong>
+            <span style="font-size:11px;color:var(--text3)">${f} · ${o.origen==='dia_10'?'Alerta Día 10':'Menú Usuario'}</span>
           </div>
           <div style="font-size:12.5px;color:var(--text);margin-top:6px;line-height:1.45">${o.comentario}</div>
         </div>
@@ -1213,22 +1546,33 @@
     await _cargarAnunciosYOpinionesAdmin();
   };
 
-  // Opiniones de usuario (menú + automática en día 10)
+  // Opiniones de usuario (5 estrellas + tipo mejora/opinion/bug + alerta día 10)
   let _opOrigenActual = 'menu';
+  window.setOpinionStar = function(n){
+    if(id('op-rating')) id('op-rating').value = String(n);
+    document.querySelectorAll('#op-stars-row [data-star]').forEach(el => {
+      const s = parseInt(el.dataset.star, 10);
+      el.style.color = s <= n ? '#FBBF24' : 'var(--text3)';
+    });
+  };
+
   window.abrirModalOpinion = function(origen='menu'){
     _opOrigenActual = origen;
     const pm = id('profile-menu'); if(pm){ pm.classList.remove('open'); pm.style.display='none'; }
     const spm = id('sb-profile-menu'); if(spm){ spm.classList.remove('open'); spm.style.display='none'; }
-    if(id('op-modal-title')) id('op-modal-title').textContent = origen === 'dia_10' ? '¡Ya llevas 10 días con Woltrol!' : 'Opiniones para mejorar Woltrol';
-    if(id('op-modal-sub')) id('op-modal-sub').textContent = origen === 'dia_10' ? '¿Te está gustando la app? Cuéntanos cómo podemos mejorarla.' : 'Comparte tus ideas y sugerencias para mejorar Woltrol.';
+    if(id('op-modal-title')) id('op-modal-title').textContent = origen === 'dia_10' ? '¡Ya llevas 10 días con Woltrol!' : 'Opiniones, Mejoras o Reportar Bug';
+    if(id('op-modal-sub')) id('op-modal-sub').textContent = origen === 'dia_10' ? '¿Te está gustando la app? Califícanos con estrellas y cuéntanos qué mejorarías.' : 'Califica tu experiencia, sugiere una mejora o reporta algún bug.';
     if(id('op-texto')) id('op-texto').value = '';
+    window.setOpinionStar(5);
     openModal('m-opinion');
   };
 
   window.enviarOpinionUsuario = async function(){
-    const comentario = (id('op-texto')?.value || '').trim();
+    const rawTxt = (id('op-texto')?.value || '').trim();
+    const tipo = id('op-tipo')?.value || 'mejora';
     const calificacion = parseInt(id('op-rating')?.value || '5', 10);
-    if(!comentario){ alert('Escribe tu opinión antes de enviar.'); return; }
+    if(!rawTxt){ alert('Escribe tu comentario o reporte antes de enviar.'); return; }
+    const prefijo = tipo === 'bug' ? '[BUG] ' : (tipo === 'mejora' ? '[MEJORA] ' : '[OPINIÓN] ');
     const planTag = (CURRENT_USER && (CURRENT_USER.plan === 'pro' || CURRENT_USER.plan_vitalicio)) ? 'PRO' : 'FREE';
     const { error } = await supa.from('opiniones_app').insert({
       auth_id: CURRENT_USER?.auth_id || null,
@@ -1236,13 +1580,13 @@
       nombre: ((CURRENT_USER?.nombre||'')+' '+(CURRENT_USER?.apellido||'')).trim() || CURRENT_USER?.username || 'Usuario',
       plan_usuario: planTag,
       calificacion,
-      comentario,
+      comentario: prefijo + rawTxt,
       origen: _opOrigenActual
     });
-    if(error){ alert('Error al enviar opinión: ' + error.message); return; }
+    if(error){ alert('Error al enviar: ' + error.message); return; }
     if(CURRENT_USER) localStorage.setItem('woltrol_op_done_' + CURRENT_USER.auth_id, '1');
     closeModal('m-opinion');
-    alert('¡Gracias por tu opinión!');
+    alert('¡Gracias! Tu comentario se envió al equipo de Woltrol.');
   };
 
 })();

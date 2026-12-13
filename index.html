@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="img/woltrol-wolf.png">
 <link rel="apple-touch-icon" sizes="180x180" href="img/woltrol-apple-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/main.css?v=7.3">
+<link rel="stylesheet" href="css/main.css?v=8.0">
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
@@ -1064,6 +1064,18 @@
               <div id="adm-equipo-list"></div>
             </div>
           </div>
+
+          <!-- Contenedor aparte: Ex-colaboradores / Baja Permanente -->
+          <div class="card" style="margin-top:14px;border-color:rgba(248,113,113,.3)">
+            <div class="card-hdr" style="flex-wrap:wrap;gap:8px">
+              <span style="color:var(--red)">Ex-colaboradores · Baja Permanente</span>
+              <span id="adm-ex-count" class="badge r">0</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--text3);margin-bottom:10px">
+              Lista aislada de ex-colaboradores bloqueados de forma definitiva (renuncia, incumplimiento, etc.). No aparecen en clientes ni en equipo activo.
+            </div>
+            <div id="adm-excolab-list"></div>
+          </div>
         </div>
 
         <!-- ══ TAB 5: PRECIOS Y PROMOCIONES ══ -->
@@ -1106,6 +1118,23 @@
               <button type="button" class="btn btn-p btn-sm" onclick="admAbrirModalPromo()">+ Nueva promoción</button>
             </div>
             <div id="adm-promos-list"></div>
+          </div>
+
+          <!-- Configuración Programa de Referidos -->
+          <div class="card">
+            <div class="card-hdr">
+              <span>Programa de Referidos (Link de invitación)</span>
+              <div class="tog" id="adm-ref-activo" onclick="this.classList.toggle('on')"><div class="tog-dot"></div></div>
+            </div>
+            <div class="frow">
+              <div class="fg"><div class="fl">Días gratis para quien invita</div><input class="fi" type="number" id="adm-ref-invitador" min="0" value="15"></div>
+              <div class="fg"><div class="fl">Días gratis para el invitado</div><input class="fi" type="number" id="adm-ref-invitado" min="0" value="7"></div>
+            </div>
+            <label class="cfg-check" style="margin-bottom:10px">
+              <input type="checkbox" id="adm-ref-req-pago" checked>
+              Entregar recompensa solo cuando el invitado se suscriba a Pro
+            </label>
+            <button type="button" class="btn btn-p btn-sm" onclick="admGuardarReferidos()">Guardar configuración de referidos</button>
           </div>
         </div>
 
@@ -1170,6 +1199,7 @@
         <button type="button" class="adm-ptype on" data-val="porcentaje" onclick="admSetPromoTipo('porcentaje')">% Descuento</button>
         <button type="button" class="adm-ptype" data-val="fijo_meses" onclick="admSetPromoTipo('fijo_meses')">Precio mensual $</button>
         <button type="button" class="adm-ptype" data-val="paquete_unico" onclick="admSetPromoTipo('paquete_unico')">Paquete único $</button>
+        <button type="button" class="adm-ptype" data-val="compra_x_lleva_y" onclick="admSetPromoTipo('compra_x_lleva_y')">Compra X lleva Y</button>
         <button type="button" class="adm-ptype" data-val="meses_gratis" onclick="admSetPromoTipo('meses_gratis')">Tiempo gratis</button>
       </div>
 
@@ -1310,6 +1340,31 @@
     </div>
   </div>
 </div>
+<!-- MODAL 4: BAJA DEFINITIVA DE COLABORADOR -->
+<div class="overlay" id="m-adm-baja">
+  <div class="modal" style="max-width:440px">
+    <div class="m-handle"></div>
+    <div class="m-title" style="color:var(--red)">Baja Definitiva de Colaborador</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.45" id="adm-baja-sub"></div>
+    <div class="frow"><div class="fg">
+      <div class="fl">Motivo de baja</div>
+      <select class="fi" id="adm-baja-motivo-sel" onchange="if(this.value==='Otro') id('adm-baja-motivo-txt').style.display='block'; else id('adm-baja-motivo-txt').style.display='none';">
+        <option value="Renuncia voluntaria">Renuncia voluntaria</option>
+        <option value="Incumplimiento / Baja disciplinaria">Incumplimiento / Baja disciplinaria</option>
+        <option value="Fin de colaboración">Fin de colaboración</option>
+        <option value="Otro">Otro motivo...</option>
+      </select>
+    </div></div>
+    <div class="frow" id="adm-baja-motivo-txt" style="display:none">
+      <div class="fg"><input class="fi" id="adm-baja-motivo-custom" placeholder="Especifica el motivo..."></div>
+    </div>
+    <div class="m-footer">
+      <button type="button" class="btn btn-g" style="flex:1" onclick="closeModal('m-adm-baja')">Cancelar</button>
+      <button type="button" class="btn btn-danger" style="flex:2;justify-content:center" onclick="admConfirmarBajaDefinitiva()">Confirmar baja definitiva</button>
+    </div>
+  </div>
+</div>
+
 
 <!-- ══ MODALES ══ -->
 
@@ -1996,7 +2051,7 @@
       </div>
     </div>
 
-    <!-- TAB 3: MI PLAN Y CUPONES -->
+    <!-- TAB 3: MI PLAN, MERCADO PAGO Y REFERIDOS -->
     <div class="ptab-pane" id="ptab-plan" style="display:none">
       <div style="background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
@@ -2007,9 +2062,46 @@
         <div id="plan-card-desc" style="font-size:12px;color:var(--text2);margin-top:4px;line-height:1.4">Control financiero personal sincronizado en la nube.</div>
       </div>
 
+      <!-- Planes Mercado Pago (solo visible para usuarios FREE o sin vitalicio) -->
+      <div id="perfil-upgrade-box" style="display:none;margin-bottom:12px">
+        <div class="sec-l" style="margin-top:0">Mejorar a Woltrol Pro</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;display:flex;flex-direction:column;justify-content:space-between">
+            <div>
+              <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text3)">Mensual</div>
+              <div id="usr-price-mes" style="font-size:20px;font-weight:800;font-family:var(--mono);margin:3px 0">$49.00</div>
+              <div style="font-size:10.5px;color:var(--text3);margin-bottom:10px">MXN / mes · Cancela cuando quieras</div>
+            </div>
+            <button type="button" class="btn btn-g btn-sm" style="width:100%;justify-content:center" onclick="iniciarPagoMercadoPago('mensual', null, this)">Elegir mensual</button>
+          </div>
+          <div style="background:linear-gradient(160deg,rgba(99,102,241,.14),var(--bg3));border:1px solid rgba(99,102,241,.45);border-radius:10px;padding:12px;display:flex;flex-direction:column;justify-content:space-between">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--green)">Anual</span>
+                <span id="usr-price-save" class="badge g" style="font-size:9px">AHORRA</span>
+              </div>
+              <div id="usr-price-anio" style="font-size:20px;font-weight:800;font-family:var(--mono);color:var(--green);margin:3px 0">$449.00</div>
+              <div style="font-size:10.5px;color:var(--text3);margin-bottom:10px">MXN / año · Pago seguro Mercado Pago</div>
+            </div>
+            <button type="button" class="btn btn-p btn-sm" style="width:100%;justify-content:center" onclick="iniciarPagoMercadoPago('anual', null, this)">Elegir anual</button>
+          </div>
+        </div>
+        <div id="mp-checkout-err" style="display:none;color:var(--red);font-size:11.5px;margin-top:8px"></div>
+      </div>
+
       <div class="sec-l">Ofertas disponibles para ti</div>
-      <div id="perfil-ofertas-list" style="margin-bottom:10px">
+      <div id="perfil-ofertas-list" style="margin-bottom:12px">
         <div style="font-size:12px;color:var(--text3)">No tienes ofertas activas en este momento.</div>
+      </div>
+
+      <!-- Programa de Referidos -->
+      <div id="perfil-ref-box" style="display:none;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--blue);margin-bottom:4px">Invita amigos y gana Pro gratis</div>
+        <div id="perfil-ref-desc" style="font-size:11.5px;color:var(--text2);line-height:1.4;margin-bottom:8px">Comparte tu enlace único para ganar días de Woltrol Pro.</div>
+        <div style="display:flex;gap:6px">
+          <input class="fi" id="perfil-ref-link" readonly style="font-size:11.5px;padding:6px 10px">
+          <button type="button" class="btn btn-p btn-sm" onclick="copiarLinkReferido()">Copiar</button>
+        </div>
       </div>
 
       <div class="m-footer">
@@ -2214,9 +2306,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="js/main.js?v=7.3"></script>
-<script src="js/auth.js?v=7.3"></script>
-<script src="js/v4.js?v=7.3"></script>
-<script src="js/admin.js?v=7.3"></script>
+<script src="js/main.js?v=8.0"></script>
+<script src="js/auth.js?v=8.0"></script>
+<script src="js/v4.js?v=8.0"></script>
+<script src="js/admin.js?v=8.0"></script>
 </body>
 </html>

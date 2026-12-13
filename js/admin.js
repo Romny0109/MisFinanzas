@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════
-// WOLTROL — FASE 3 v7.3: PANEL ADMIN PROFESIONAL COMPLETO
+// WOLTROL — FASE 4 v8.0: ADMIN + MERCADO PAGO + REFERIDOS + EX-COLABORADORES
 // ═══════════════════════════════════════════════════════
 (function(){
   'use strict';
@@ -14,6 +14,8 @@
   let _usrFilter = 'todos';
   let _eqFilter = 'todos';
   let _modalUserId = null;
+  let _bajaAdminId = null;
+  let _admRefCfg = { activo: true, dias_regalo_invitador: 15, dias_regalo_invitado: 7, requiere_pago_pro: true };
 
   const TAB_TITLES = {
     resumen: 'Dashboard General',
@@ -79,14 +81,16 @@
   async function admCargarTodo(){
     try {
       // Sin .order('created_at') en perfiles para evitar fallos si la columna es creado_en
-      const [pRes, gRes, pgRes, prRes, precRes, tRes] = await Promise.all([
+      const [pRes, gRes, pgRes, prRes, precRes, tRes, refRes] = await Promise.all([
         supa.from('perfiles').select('*'),
         supa.from('admin_gastos').select('*').order('creado_en', { ascending: false }),
         supa.from('pagos_historial').select('*').order('creado_en', { ascending: false }).limit(50),
         supa.from('admin_promociones').select('*').order('creado_en', { ascending: false }),
         supa.from('admin_config_precios').select('*').eq('id', 1).maybeSingle(),
-        supa.from('soporte_tickets').select('*').order('creado_en', { ascending: false }).limit(100)
+        supa.from('soporte_tickets').select('*').order('creado_en', { ascending: false }).limit(100),
+        supa.from('admin_referidos_config').select('*').eq('id', 1).maybeSingle()
       ]);
+      if(refRes && refRes.data) _admRefCfg = refRes.data;
       if(pRes.error) console.warn('perfiles error:', pRes.error);
       _admPerfiles = (pRes.data || []).sort((a, b) => {
         const da = new Date(a.creado_en || a.created_at || 0).getTime();
@@ -142,7 +146,7 @@
   // ── 1. DASHBOARD ANALÍTICO ──────────────────────────────
   function admRenderDashboard(){
     const { pagosMes, ingMes, gasMes, neta } = _calcIngresosYGastosMes();
-    const clientes = _admPerfiles.filter(u => u.rol === 'user');
+    const clientes = _admPerfiles.filter(u => u.rol === 'user' && !u.baja_permanente);
     const total = clientes.length;
     let nPaga = 0, nCort = 0, nVit = 0, nFree = 0;
     clientes.forEach(u => {
@@ -301,7 +305,7 @@
 
   window.admRenderUsuarios = function(){
     const tbody = id('adm-clientes-tbody'); if(!tbody) return;
-    const clientes = _admPerfiles.filter(u => u.rol === 'user');
+    const clientes = _admPerfiles.filter(u => u.rol === 'user' && !u.baja_permanente);
     const ahora = Date.now(), d7 = 7 * 86400000;
 
     // Conteos superiores
@@ -448,7 +452,8 @@
     const supBox = id('adm-superadmin-box');
     const eqList = id('adm-equipo-list');
     const superadmins = _admPerfiles.filter(u => u.rol === 'superadmin');
-    const admins = _admPerfiles.filter(u => u.rol === 'admin');
+    const admins = _admPerfiles.filter(u => u.rol === 'admin' && !u.baja_permanente);
+    const exColabs = _admPerfiles.filter(u => u.baja_permanente === true);
 
     if(supBox){
       if(!superadmins.length){
@@ -497,12 +502,66 @@
               <div style="font-size:11.5px;color:var(--text2);margin-top:2px">${u.email||'—'} · Alta: ${fCrea}</div>
             </div>
             <div style="display:flex;gap:6px">
-              ${_esSuperadmin() ? `<button type="button" class="btn btn-g btn-sm" onclick="admToggleAdminActivo('${u.id}',${!act})">${act?'Suspender':'Reactivar'}</button><button type="button" class="btn btn-danger btn-sm" onclick="admQuitarAdmin('${u.id}')">Quitar Admin</button>` : '<span style="font-size:11px;color:var(--text3)">Solo lectura</span>'}
+              ${_esSuperadmin() ? `<button type="button" class="btn btn-g btn-sm" onclick="admToggleAdminActivo('${u.id}',${!act})">${act?'Suspender':'Reactivar'}</button><button type="button" class="btn btn-g btn-sm" onclick="admQuitarAdmin('${u.id}')">Quitar rol</button><button type="button" class="btn btn-danger btn-sm" onclick="admAbrirModalBaja('${u.id}')">Baja definitiva</button>` : '<span style="font-size:11px;color:var(--text3)">Solo lectura</span>'}
             </div>
           </div>`;
         }).join('');
       }
     }
+
+    const exList = id('adm-excolab-list');
+    if(id('adm-ex-count')) id('adm-ex-count').textContent = String(exColabs.length);
+    if(exList){
+      if(!exColabs.length){
+        exList.innerHTML = '<div class="empty" style="padding:14px">Sin ex-colaboradores en baja permanente.</div>';
+      } else {
+        exList.innerHTML = exColabs.map(u => {
+          const fBaja = u.fecha_baja ? new Date(u.fecha_baja).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' }) : '—';
+          return `<div class="adm-row-card" style="border-left:3px solid var(--red)">
+            <div>
+              <div style="font-size:13px;font-weight:700">${((u.nombre||'')+' '+(u.apellido||'')).trim() || u.email} <span class="badge r">BAJA PERMANENTE</span></div>
+              <div style="font-size:11.5px;color:var(--text2);margin-top:2px">${u.email||'—'} · Baja: ${fBaja}</div>
+              <div style="font-size:11px;color:var(--text3);margin-top:2px">Motivo: <strong style="color:var(--text)">${u.motivo_baja || 'No especificado'}</strong></div>
+            </div>
+            <div>
+              ${_esSuperadmin() ? `<button type="button" class="btn btn-g btn-sm" onclick="admReactivarExColab('${u.id}')">Levantar bloqueo</button>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+      }
+    }
+  };
+
+  window.admAbrirModalBaja = function(uid){
+    if(!_esSuperadmin()) return;
+    const u = _admPerfiles.find(x => x.id === uid); if(!u) return;
+    _bajaAdminId = uid;
+    if(id('adm-baja-sub')) id('adm-baja-sub').innerHTML = `Vas a dar de baja definitiva a <strong>${u.nombre||u.email}</strong> (${u.email}). Se le quitará el acceso de forma permanente y pasará al contenedor de Ex-colaboradores.`;
+    if(id('adm-baja-motivo-sel')) id('adm-baja-motivo-sel').value = 'Renuncia voluntaria';
+    if(id('adm-baja-motivo-txt')) id('adm-baja-motivo-txt').style.display = 'none';
+    if(id('adm-baja-motivo-custom')) id('adm-baja-motivo-custom').value = '';
+    openModal('m-adm-baja');
+  };
+
+  window.admConfirmarBajaDefinitiva = async function(){
+    if(!_esSuperadmin() || !_bajaAdminId) return;
+    const sel = id('adm-baja-motivo-sel')?.value || 'Renuncia voluntaria';
+    const motivo = sel === 'Otro' ? ((id('adm-baja-motivo-custom')?.value || '').trim() || 'Otro') : sel;
+    const { error } = await supa.from('perfiles').update({
+      rol: 'user', plan: 'free', plan_origen: 'free', plan_vitalicio: false,
+      activo: false, baja_permanente: true, motivo_baja: motivo, fecha_baja: new Date().toISOString()
+    }).eq('id', _bajaAdminId);
+    if(error){ alert('Error: ' + error.message); return; }
+    closeModal('m-adm-baja'); await admCargarTodo();
+  };
+
+  window.admReactivarExColab = async function(uid){
+    if(!_esSuperadmin()) return;
+    if(!confirm('¿Levantar el bloqueo permanente y reactivar esta cuenta como cliente Free?')) return;
+    await supa.from('perfiles').update({
+      baja_permanente: false, activo: true, motivo_baja: null, fecha_baja: null
+    }).eq('id', uid);
+    await admCargarTodo();
   };
 
   window.admPromoverAdmin = async function(){
@@ -581,6 +640,10 @@
       if(lbl) lbl.textContent = 'Pago único total ($ MXN)';
       if(inp) inp.placeholder = 'Ej. 10';
       if(durLbl) durLbl.textContent = 'Meses que cubre este pago';
+    } else if(tipo === 'compra_x_lleva_y'){
+      if(lbl) lbl.textContent = 'Compra (meses pagados)';
+      if(inp) inp.placeholder = 'Ej. 1';
+      if(durLbl) durLbl.textContent = 'Recibe gratis (meses)';
     } else {
       if(lbl) lbl.textContent = 'Cantidad gratis';
       if(inp) inp.placeholder = 'Ej. 7 (días) o 1 (mes)';
@@ -613,6 +676,8 @@
       benTxt = `<strong>${mxn(val)} cada mes</strong> durante ${dur} mes(es)`;
     } else if(tipo === 'paquete_unico'){
       benTxt = `<strong>un solo pago de ${mxn(val)}</strong> que cubre ${dur} mes(es) completos de Pro`;
+    } else if(tipo === 'compra_x_lleva_y'){
+      benTxt = `<strong>compra ${val} mes(es) y recibe ${dur} mes(es) gratis</strong> (total ${val + dur} meses de Pro)`;
     } else {
       const uTxt = unit === 'dias' ? (val === 1 ? 'día' : 'días') : (val === 1 ? 'mes' : 'meses');
       const cTxt = cond === 'regalo_directo' ? 'regalo directo sin tarjeta' : 'gratis al suscribirse con tarjeta';
@@ -653,6 +718,7 @@
     if(pr.tipo === 'porcentaje') return `${pr.valor}% OFF durante ${pr.duracion_meses} mes(es)`;
     if(pr.tipo === 'fijo_meses') return `${mxn(pr.valor)} cada mes × ${pr.duracion_meses} mes(es)`;
     if(pr.tipo === 'paquete_unico') return `Pago único ${mxn(pr.valor)} por ${pr.duracion_meses} mes(es)`;
+    if(pr.tipo === 'compra_x_lleva_y') return `Compra ${pr.compra_meses||pr.valor} mes(es), lleva ${pr.regalo_meses||pr.duracion_meses} gratis`;
     if(pr.tipo === 'meses_gratis'){
       const u = (pr.unidad_gratis === 'dias') ? 'día(s)' : 'mes(es)';
       const c = (pr.condicion_gratis === 'al_suscribirse') ? 'al suscribirse' : 'regalo directo';
@@ -670,6 +736,10 @@
     if(id('adm-p-mes')) id('adm-p-mes').value = pm;
     if(id('adm-p-anio')) id('adm-p-anio').value = pa;
     admToggleEditPrecios(false);
+    if(id('adm-ref-activo')) id('adm-ref-activo').classList.toggle('on', _admRefCfg.activo !== false);
+    if(id('adm-ref-invitador')) id('adm-ref-invitador').value = _admRefCfg.dias_regalo_invitador ?? 15;
+    if(id('adm-ref-invitado')) id('adm-ref-invitado').value = _admRefCfg.dias_regalo_invitado ?? 7;
+    if(id('adm-ref-req-pago')) id('adm-ref-req-pago').checked = _admRefCfg.requiere_pago_pro !== false;
 
     const list = id('adm-promos-list'); if(!list) return;
     if(!_admPromos.length){ list.innerHTML = '<div class="empty" style="padding:18px">Sin promociones creadas aún. Usa <strong>+ Nueva promoción</strong> para lanzar tu primera oferta.</div>'; return; }
@@ -718,6 +788,8 @@
 
     const { error } = await supa.from('admin_promociones').insert({
       codigo: null, titulo, tipo, valor, duracion_meses,
+      compra_meses: tipo === 'compra_x_lleva_y' ? Math.max(1, Math.round(valor)) : 1,
+      regalo_meses: tipo === 'compra_x_lleva_y' ? Math.max(1, duracion_meses) : 1,
       unidad_gratis, condicion_gratis, audiencia, usuarios_objetivo,
       vigencia_hasta, mostrar_banner, texto_banner, activo: true
     });
@@ -779,18 +851,134 @@
     } catch(_){}
   };
 
-  window.cargarOfertasPerfilUsuario = async function(){
-    const box = id('perfil-ofertas-list');
-    if(!box || !CURRENT_USER) return;
-    if(CURRENT_USER.rol !== 'user'){
-      box.innerHTML = '<div style="font-size:12px;color:var(--text3)">Las cuentas de administración ya tienen Pro vitalicio.</div>';
+  window.admGuardarReferidos = async function(){
+    const activo = id('adm-ref-activo')?.classList.contains('on');
+    const dias_regalo_invitador = parseInt(id('adm-ref-invitador')?.value) || 0;
+    const dias_regalo_invitado = parseInt(id('adm-ref-invitado')?.value) || 0;
+    const requiere_pago_pro = !!(id('adm-ref-req-pago')?.checked);
+    const { error } = await supa.from('admin_referidos_config').upsert({
+      id: 1, activo, dias_regalo_invitador, dias_regalo_invitado, requiere_pago_pro, actualizado_en: new Date().toISOString()
+    });
+    if(error){ alert('Error: ' + error.message); return; }
+    alert('✅ Configuración de referidos guardada.');
+    await admCargarTodo();
+  };
+
+  // ── FASE 4: CHECKOUT MERCADO PAGO, REGALO DIRECTO Y REFERIDOS EN PERFIL ──
+  window.iniciarPagoMercadoPago = async function(periodo, promoId=null, btnEl=null){
+    const errEl = id('mp-checkout-err');
+    if(errEl) errEl.style.display = 'none';
+    const origTxt = btnEl ? btnEl.textContent : '';
+    if(btnEl){ btnEl.disabled = true; btnEl.textContent = 'Conectando...'; }
+    try {
+      const { data, error } = await supa.functions.invoke('mp-crear-suscripcion', {
+        body: { periodo: periodo || 'mensual', promo_id: promoId || null }
+      });
+      if(error || !data || !data.init_point){
+        const msg = (data && data.error) || (error && error.message) || 'No se pudo iniciar el pago con Mercado Pago.';
+        if(errEl){ errEl.style.display = 'block'; errEl.textContent = msg; }
+        else alert(msg);
+        if(btnEl){ btnEl.disabled = false; btnEl.textContent = origTxt; }
+        return;
+      }
+      window.location.href = data.init_point;
+    } catch(e){
+      if(errEl){ errEl.style.display = 'block'; errEl.textContent = 'Error de conexión con Mercado Pago.'; }
+      if(btnEl){ btnEl.disabled = false; btnEl.textContent = origTxt; }
+    }
+  };
+
+  window.reclamarOfertaUsuario = async function(promoId, esRegaloDirecto, btnEl){
+    if(esRegaloDirecto){
+      if(btnEl){ btnEl.disabled = true; btnEl.textContent = 'Activando...'; }
+      const { data, error } = await supa.rpc('reclamar_regalo_directo', { p_promo_id: promoId });
+      if(error){
+        alert('No se pudo activar el regalo: ' + error.message);
+        if(btnEl){ btnEl.disabled = false; btnEl.textContent = 'Activar gratis'; }
+        return;
+      }
+      alert('🎉 ¡Regalo activado! Tu acceso Woltrol Pro ya está activo.');
+      window.location.reload();
       return;
     }
+    await window.iniciarPagoMercadoPago('mensual', promoId, btnEl);
+  };
+
+  window.copiarLinkReferido = function(){
+    const inp = id('perfil-ref-link');
+    if(!inp || !inp.value) return;
+    navigator.clipboard?.writeText(inp.value).then(() => alert('✅ Enlace copiado. Compártelo con tus amigos.')).catch(() => {
+      inp.select(); document.execCommand('copy'); alert('✅ Enlace copiado.');
+    });
+  };
+
+  window.vincularReferidoSiExiste = async function(){
+    const code = localStorage.getItem('woltrol_ref_code');
+    if(!code || !CURRENT_USER || CURRENT_USER.rol !== 'user') return;
+    localStorage.removeItem('woltrol_ref_code');
+    try { await supa.rpc('vincular_referido', { p_codigo: code }); } catch(_){}
+  };
+
+  window.cargarOfertasPerfilUsuario = async function(){
+    const box = id('perfil-ofertas-list');
+    const upgBox = id('perfil-upgrade-box');
+    const refBox = id('perfil-ref-box');
+    if(!box || !CURRENT_USER) return;
+
+    const esAdmin = CURRENT_USER.rol !== 'user';
+    const esVitalicio = CURRENT_USER.plan_vitalicio || CURRENT_USER.plan_origen === 'vitalicio';
+    if(upgBox) upgBox.style.display = (!esAdmin && !esVitalicio && CURRENT_USER.plan !== 'pro') ? 'block' : 'none';
+
+    // Cargar precios oficiales + ofertas + config referidos en paralelo
     try {
-      const { data } = await supa.from('admin_promociones').select('*').eq('activo', true).order('creado_en', { ascending: false }).limit(10);
-      const mias = (data || []).filter(_promoAplicaAUsuario);
-      if(!mias.length){ box.innerHTML = '<div style="font-size:12px;color:var(--text3)">No tienes ofertas activas en este momento.</div>'; return; }
-      box.innerHTML = mias.map(pr => `<div class="adm-row-card" style="margin-bottom:6px"><div><div style="font-size:13px;font-weight:700;color:var(--green)">${pr.titulo}</div><div style="font-size:11.5px;color:var(--text2)">${_descLabel(pr)}${pr.vigencia_hasta?' · Válida hasta '+new Date(pr.vigencia_hasta).toLocaleDateString('es-MX'):''}</div></div><button type="button" class="btn btn-p btn-sm" onclick="alert('Esta oferta se aplicará automáticamente al aceptar/pagar en la Fase 4 (Mercado Pago).')">Aceptar oferta</button></div>`).join('');
+      const [precRes, promRes, refRes] = await Promise.all([
+        supa.from('admin_config_precios').select('*').eq('id', 1).maybeSingle(),
+        supa.from('admin_promociones').select('*').eq('activo', true).order('creado_en', { ascending: false }).limit(10),
+        supa.from('admin_referidos_config').select('*').eq('id', 1).maybeSingle()
+      ]);
+
+      if(precRes.data){
+        const pm = Number(precRes.data.precio_mensual || 49);
+        const pa = Number(precRes.data.precio_anual || 449);
+        const pct = pm > 0 ? Math.max(0, Math.round(((pm*12 - pa)/(pm*12))*100)) : 0;
+        if(id('usr-price-mes')) id('usr-price-mes').textContent = mxn(pm);
+        if(id('usr-price-anio')) id('usr-price-anio').textContent = mxn(pa);
+        if(id('usr-price-save')) id('usr-price-save').textContent = pct > 0 ? `-${pct}%` : 'ANUAL';
+      }
+
+      if(refBox && refRes.data && refRes.data.activo && CURRENT_USER.codigo_referido){
+        refBox.style.display = 'block';
+        const link = `${window.location.origin}/?ref=${CURRENT_USER.codigo_referido}`;
+        if(id('perfil-ref-link')) id('perfil-ref-link').value = link;
+        if(id('perfil-ref-desc')){
+          const dInv = refRes.data.dias_regalo_invitador || 0;
+          const dAmi = refRes.data.dias_regalo_invitado || 0;
+          const req = refRes.data.requiere_pago_pro ? 'cuando se suscriba a Pro' : 'al registrarse';
+          id('perfil-ref-desc').textContent = `Gana ${dInv} días gratis de Pro por cada amigo que entre con tu enlace ${req} (tu amigo recibe ${dAmi} días).`;
+        }
+      } else if(refBox){
+        refBox.style.display = 'none';
+      }
+
+      if(esAdmin){
+        box.innerHTML = '<div style="font-size:12px;color:var(--text3)">Las cuentas de administración ya tienen Pro vitalicio.</div>';
+        return;
+      }
+      const mias = (promRes.data || []).filter(_promoAplicaAUsuario);
+      if(!mias.length){
+        box.innerHTML = '<div style="font-size:12px;color:var(--text3)">No tienes ofertas activas en este momento.</div>';
+        return;
+      }
+      box.innerHTML = mias.map(pr => {
+        const esRegalo = pr.tipo === 'meses_gratis' && pr.condicion_gratis === 'regalo_directo';
+        return `<div class="adm-row-card" style="margin-bottom:6px">
+          <div>
+            <div style="font-size:13px;font-weight:700;color:var(--green)">${pr.titulo}</div>
+            <div style="font-size:11.5px;color:var(--text2)">${_descLabel(pr)}${pr.vigencia_hasta?' · Válida hasta '+new Date(pr.vigencia_hasta).toLocaleDateString('es-MX'):''}</div>
+          </div>
+          <button type="button" class="btn btn-p btn-sm" onclick="reclamarOfertaUsuario(${pr.id},${esRegalo},this)">${esRegalo?'Activar gratis':'Aceptar oferta'}</button>
+        </div>`;
+      }).join('');
     } catch(_){}
   };
 

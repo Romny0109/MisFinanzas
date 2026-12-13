@@ -254,10 +254,16 @@ async function resolverUsuarioYEntrar(session, desdeLoginManual=false){
 
   const { data: perfil } = await supa
     .from('perfiles')
-    .select('nombre,apellido,telefono,tema,rol,plan,plan_origen,plan_vence_el,plan_vitalicio,activo')
+    .select('nombre,apellido,telefono,tema,rol,plan,plan_origen,plan_vence_el,plan_vitalicio,activo,baja_permanente,codigo_referido')
     .eq('id', authUser.id)
     .maybeSingle();
 
+  if(perfil && perfil.baja_permanente === true){
+    await supa.auth.signOut();
+    mostrarPantallaLogin();
+    _setAuthMsg('Tu acceso a Woltrol ha sido revocado de forma permanente.');
+    return;
+  }
   if(perfil && perfil.activo === false){
     await supa.auth.signOut();
     mostrarPantallaLogin();
@@ -279,6 +285,7 @@ async function resolverUsuarioYEntrar(session, desdeLoginManual=false){
     plan_vence_el: (perfil && perfil.plan_vence_el) || null,
     plan_origen: (perfil && perfil.plan_origen) || ((perfil && perfil.plan_vitalicio) ? 'vitalicio' : ((perfil && perfil.plan === 'pro') ? 'pago' : 'free')),
     plan_vitalicio: !!(perfil && perfil.plan_vitalicio),
+    codigo_referido: (perfil && perfil.codigo_referido) || '',
     nacimiento: (legacyUser && legacyUser.nacimiento) || '',
     activo: true
   };
@@ -410,6 +417,11 @@ function mostrarApp(desdeLoginManual=false){
   mostrarBannerPwaSiAplica();
   if(typeof cargarBannerPromoUsuario === 'function') cargarBannerPromoUsuario();
   if(typeof registrarActividadUsuario === 'function') registrarActividadUsuario('principal', true);
+  if(typeof vincularReferidoSiExiste === 'function') vincularReferidoSiExiste();
+  if(sessionStorage.getItem('woltrol_mp_returned') === '1'){
+    sessionStorage.removeItem('woltrol_mp_returned');
+    setTimeout(() => alert('✅ ¡Gracias por tu suscripción! Mercado Pago está confirmando tu pago y tu plan Pro se activará en segundos.'), 500);
+  }
   if(desdeLoginManual) ofrecerBiometriaPrimerInicio();
   else verificarBloqueoBiometricoAlEntrar();
   if(CURRENT_USER){
@@ -480,7 +492,22 @@ document.addEventListener('click', e=>{
 });
 
 // ── FASE 2: PERFIL (4 PESTAÑAS), BIOMETRÍA, SOPORTE Y PWA ──
-const WOLTROL_VERSION = 'v7.3';
+const WOLTROL_VERSION = 'v8.0';
+// Capturar enlace de referido (?ref=CODIGO) y retorno de Mercado Pago (?mp_status=success)
+(function(){
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    const ref = (sp.get('ref') || '').trim().toUpperCase();
+    if(ref && ref.length >= 4){
+      localStorage.setItem('woltrol_ref_code', ref);
+    }
+    if(sp.get('mp_status') === 'success'){
+      sessionStorage.setItem('woltrol_mp_returned', '1');
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  } catch(_){}
+})();
+
 window.getPlanBadgeInfo = function(u){
   if(!u) return { lbl: 'FREE', cls: 'plan-pill pill-free', tipo: 'free' };
   if(u.plan_vitalicio || u.plan_origen === 'vitalicio'){

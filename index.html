@@ -9,7 +9,7 @@
 <title>Woltrol — Control Financiero</title>
 <link rel="icon" type="image/png" href="img/woltrol-wolf.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/main.css?v=5.2">
+<link rel="stylesheet" href="css/main.css?v=5.3">
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
@@ -74,9 +74,9 @@
     <!-- VISTA: VERIFICAR OTP (6 DÍGITOS) -->
     <div id="auth-view-otp" style="display:none">
       <div style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.5">
-        Enviamos un código de 6 dígitos a <strong id="otp-email-lbl" style="color:var(--text)"></strong>.
+        Enviamos un código de verificación a <strong id="otp-email-lbl" style="color:var(--text)"></strong>.
       </div>
-      <input id="otp-code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" class="fi" style="text-align:center;font-size:24px;letter-spacing:8px;font-family:var(--mono);font-weight:700;margin-bottom:14px" onkeydown="if(event.key==='Enter')verificarOtp()">
+      <input id="otp-code" type="text" inputmode="numeric" maxlength="10" placeholder="00000000" class="fi" style="text-align:center;font-size:22px;letter-spacing:4px;font-family:var(--mono);font-weight:700;margin-bottom:14px" onkeydown="if(event.key==='Enter')verificarOtp()">
       <button id="btn-otp-submit" onclick="verificarOtp()" class="btn btn-p" style="width:100%;justify-content:center;background:var(--green);color:#0A1F18;font-weight:700;padding:12px">Verificar y entrar</button>
       <div style="display:flex;justify-content:space-between;margin-top:12px">
         <button type="button" onclick="reenviarOtp()" style="background:none;border:none;color:var(--blue);font-size:12px;cursor:pointer">Reenviar código</button>
@@ -88,7 +88,7 @@
     <div id="auth-view-migrate" style="display:none">
       <div style="font-size:15px;font-weight:700;color:var(--green);margin-bottom:6px" id="mig-hola-lbl">¡Hola! Actualizamos Woltrol</div>
       <div style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.5">
-        Encontramos tu cuenta anterior. Para proteger tus datos, ahora entrarás con tu correo. Solo escríbelo abajo y te mandaremos un código de 6 dígitos (conservarás tu misma contraseña y todos tus datos).
+        Encontramos tu cuenta anterior. Para proteger tus datos, ahora entrarás con tu correo. Solo escríbelo abajo y te mandaremos un código de verificación (conservarás tu misma contraseña y todos tus datos).
       </div>
       <div style="text-align:left;margin-bottom:14px">
         <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase">Tu correo electrónico</label>
@@ -1611,8 +1611,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="js/main.js?v=5.2"></script>
-<script src="js/auth.js?v=5.2"></script>
-<script src="js/v4.js?v=5.2"></script>
+<script src="js/main.js?v=5.3"></script>
+<script src="js/auth.js?v=5.3"></script>
+<script src="js/v4.js?v=5.3"></script>
 </body>
 </html>

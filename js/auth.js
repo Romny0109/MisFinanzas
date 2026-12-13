@@ -64,7 +64,7 @@ window.loginLocal = async function(){
       _pendingOtpEmail = ident;
       if(id('otp-email-lbl')) id('otp-email-lbl').textContent = ident;
       switchAuthTab('otp');
-      _setAuthMsg('Tu correo aún no está verificado. Ingresa el código de 6 dígitos o reenvíalo.');
+      _setAuthMsg('Tu correo aún no está verificado. Ingresa el código de verificación o reenvíalo.');
       return;
     }
     _setAuthMsg('Correo o contraseña incorrectos.');
@@ -100,7 +100,7 @@ window.iniciarMigracionConCorreo = async function(){
   if(!email || !email.includes('@')){ _setAuthMsg('Ingresa un correo electrónico válido.'); return; }
   if(_esCorreoTemporal(email)){ _setAuthMsg('No se permiten correos temporales. Usa un correo personal real.'); return; }
 
-  _setAuthMsg('', 'Enviando código de 6 dígitos...');
+  _setAuthMsg('', 'Enviando código de verificación...');
   // Usamos su misma contraseña anterior (mínimo 6 caracteres)
   const passParaAuth = _pendingLegacy.pass.length >= 6 ? _pendingLegacy.pass : (_pendingLegacy.pass + '000000').slice(0, 6);
   const { error } = await supa.auth.signUp({
@@ -131,7 +131,7 @@ window.registrarCuenta = async function(){
   if(_esCorreoTemporal(email)){ _setAuthMsg('No se permiten correos temporales. Usa un correo personal real.'); return; }
   if(password.length < 6){ _setAuthMsg('La contraseña debe tener al menos 6 caracteres.'); return; }
 
-  _setAuthMsg('', 'Enviando código de 6 dígitos...');
+  _setAuthMsg('', 'Enviando código de verificación...');
   const { error } = await supa.auth.signUp({
     email, password,
     options: { data: { nombre } }
@@ -148,7 +148,7 @@ window.registrarCuenta = async function(){
 // ── VERIFICAR OTP DE 6 DÍGITOS (Y MIGRAR SOLO SI ES LEGACY) ─
 window.verificarOtp = async function(){
   const token = (id('otp-code')?.value || '').trim();
-  if(token.length !== 6){ _setAuthMsg('Ingresa el código completo de 6 dígitos.'); return; }
+  if(token.length < 6){ _setAuthMsg('Ingresa el código completo que recibiste en tu correo.'); return; }
   _setAuthMsg('', 'Verificando código...');
 
   const { data, error } = await supa.auth.verifyOtp({

@@ -3183,14 +3183,13 @@ function onModoChange(){
   id('cfg-dia-wrap').style.display = id('cfg-modo').value==='SEMANAL'?'block':'none';
 }
 function aplicarTema(tema){
-  document.body.classList.remove('theme-oscuro','theme-claro','theme-retro','theme-finance');
+  document.body.classList.remove('theme-oscuro','theme-claro','theme-retro');
   if(tema==='oscuro') document.body.classList.add('theme-oscuro');
   else if(tema==='claro') document.body.classList.add('theme-claro');
   else if(tema==='retro') document.body.classList.add('theme-retro');
-  else if(tema==='finance') document.body.classList.add('theme-finance');
   const metaTC = document.querySelector('meta[name="theme-color"]');
   if(metaTC){
-    const colors = {clasico:'#0A1F18', finance:'#0F1117', oscuro:'#000000', claro:'#F4F6F9', retro:'#090A1A'};
+    const colors = {clasico:'#0F1117', oscuro:'#000000', claro:'#F4F6F9', retro:'#090A1A'};
     metaTC.content = colors[tema]||colors.clasico;
   }
 }

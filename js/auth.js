@@ -37,10 +37,10 @@ window.switchAuthTab = function(tab){
   if(tabs) tabs.style.display = (tab === 'login' || tab === 'register') ? 'flex' : 'none';
   const tL = id('tab-auth-login'), tR = id('tab-auth-reg');
   if(tL && tR){
-    tL.style.background = tab === 'login' ? 'var(--green)' : 'transparent';
-    tL.style.color = tab === 'login' ? '#0A1F18' : 'var(--text2)';
-    tR.style.background = tab === 'register' ? 'var(--green)' : 'transparent';
-    tR.style.color = tab === 'register' ? '#0A1F18' : 'var(--text2)';
+    tL.style.background = tab === 'login' ? 'var(--blue)' : 'transparent';
+    tL.style.color = tab === 'login' ? '#fff' : 'var(--text2)';
+    tR.style.background = tab === 'register' ? 'var(--blue)' : 'transparent';
+    tR.style.color = tab === 'register' ? '#fff' : 'var(--text2)';
   }
 };
 
@@ -103,13 +103,22 @@ window.iniciarMigracionConCorreo = async function(){
   _setAuthMsg('', 'Enviando código de verificación...');
   // Usamos su misma contraseña anterior (mínimo 6 caracteres)
   const passParaAuth = _pendingLegacy.pass.length >= 6 ? _pendingLegacy.pass : (_pendingLegacy.pass + '000000').slice(0, 6);
-  const { error } = await supa.auth.signUp({
+  const { data: signData, error } = await supa.auth.signUp({
     email,
     password: passParaAuth,
     options: { data: { nombre: _pendingLegacy.nombre } }
   });
   if(error){
-    _setAuthMsg(error.message || 'No se pudo enviar el código. Verifica que el correo no esté ya registrado.');
+    const msgLow = (error.message || '').toLowerCase();
+    if(msgLow.includes('already registered') || msgLow.includes('already exists')){
+      _setAuthMsg('Este correo ya está registrado en Woltrol. Inicia sesión con tu correo y contraseña.');
+    } else {
+      _setAuthMsg(error.message || 'No se pudo enviar el código.');
+    }
+    return;
+  }
+  if(signData && signData.user && Array.isArray(signData.user.identities) && signData.user.identities.length === 0){
+    _setAuthMsg('Este correo ya está registrado en Woltrol. Inicia sesión con tu correo y contraseña.');
     return;
   }
 
@@ -132,11 +141,23 @@ window.registrarCuenta = async function(){
   if(password.length < 6){ _setAuthMsg('La contraseña debe tener al menos 6 caracteres.'); return; }
 
   _setAuthMsg('', 'Enviando código de verificación...');
-  const { error } = await supa.auth.signUp({
+  const { data: signData, error } = await supa.auth.signUp({
     email, password,
     options: { data: { nombre } }
   });
-  if(error){ _setAuthMsg(error.message || 'No se pudo crear la cuenta.'); return; }
+  if(error){
+    const msgLow = (error.message || '').toLowerCase();
+    if(msgLow.includes('already registered') || msgLow.includes('already exists')){
+      _setAuthMsg('Este correo ya está registrado. Cambia a "Iniciar sesión" para entrar.');
+    } else {
+      _setAuthMsg(error.message || 'No se pudo crear la cuenta.');
+    }
+    return;
+  }
+  if(signData && signData.user && Array.isArray(signData.user.identities) && signData.user.identities.length === 0){
+    _setAuthMsg('Este correo ya está registrado. Cambia a "Iniciar sesión" para entrar.');
+    return;
+  }
 
   _pendingOtpEmail = email;
   if(id('otp-email-lbl')) id('otp-email-lbl').textContent = email;
@@ -325,7 +346,7 @@ function mostrarApp(){
     if(el) el.innerHTML = `
       <div style="position:relative;padding:8px 8px 0;border-top:1px solid var(--border);margin-top:auto">
         <button onclick="toggleSbProfileMenu(event)" style="width:100%;background:transparent;border:none;color:var(--text);cursor:pointer;text-align:left;padding:6px 8px;border-radius:6px;display:flex;align-items:center;gap:8px;font-family:var(--font)">
-          <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--green),var(--blue));display:flex;align-items:center;justify-content:center;color:#0A1F18;font-weight:800;font-size:13px">
+          <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--purple),var(--blue));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px">
             ${(displayName||'W')[0].toUpperCase()}
           </div>
           <div style="flex:1;min-width:0">

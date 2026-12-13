@@ -1743,4 +1743,63 @@
     closeModal('m-pdf-aho');
   };
 
+
+  // ── 11. BOTÓN "✦ HAZTE PRO" (PC & MÓVIL) + LÍMITES FREE (2 TDC, 3 SERVICIOS, 1 AHORRO) ──
+  function esCuentaProWoltrol(){
+    if(typeof CURRENT_USER === 'undefined' || !CURRENT_USER) return false;
+    if(CURRENT_USER.rol === 'superadmin' || CURRENT_USER.plan_vitalicio) return true;
+    if(CURRENT_USER.plan !== 'pro') return false;
+    if(!CURRENT_USER.plan_vence_el) return true;
+    return new Date(CURRENT_USER.plan_vence_el) > new Date();
+  }
+
+  function actualizarBotonHaztePro(){
+    const esPro = esCuentaProWoltrol();
+    const isUser = !!(typeof CURRENT_USER !== 'undefined' && CURRENT_USER && CURRENT_USER.rol === 'user');
+    const mostrar = isUser && !esPro;
+    const pcWrap = id('sb-hazte-pro-wrap');
+    const mobBtn = id('hdr-hazte-pro-btn');
+    if(pcWrap) pcWrap.style.display = mostrar ? 'block' : 'none';
+    if(mobBtn) mobBtn.style.display = mostrar ? 'inline-flex' : 'none';
+  }
+
+  function validarLimiteFreeWoltrol(tipo, cantidadActual, etiqueta){
+    if(esCuentaProWoltrol()) return true;
+    const limites = { tdc: 2, servicio: 3, ahorro: 1 };
+    const max = limites[tipo];
+    if(typeof max !== 'number') return true;
+    if(cantidadActual >= max){
+      alert(`Plan FREE: máximo ${max} ${etiqueta}. Pásate a PRO para agregar más sin límites.`);
+      if(typeof abrirCuenta === 'function') abrirCuenta('plan');
+      return false;
+    }
+    return true;
+  }
+
+  const _origAbrirTarGuard = window.abrirAgregarTar;
+  window.abrirAgregarTar = function(){
+    const activas = (S.tarjetas || []).filter(itemActivoHoy).length;
+    if(!validarLimiteFreeWoltrol('tdc', activas, 'tarjetas TDC')) return;
+    return _origAbrirTarGuard();
+  };
+
+  const _v4OrigOpenModal = window.openModal;
+  window.openModal = function(mid){
+    if(mid === 'm-svc' && _editSvcIdx === -1){
+      const actSvc = (S.servicios || []).filter(itemVisibleEnPeriodo).length;
+      if(!validarLimiteFreeWoltrol('servicio', actSvc, 'servicios')) return;
+    }
+    if(mid === 'm-aho-apartado' && _editApIdx === -1){
+      const actAho = getApartados().length;
+      if(!validarLimiteFreeWoltrol('ahorro', actAho, 'tarjetas de ahorro')) return;
+    }
+    return _v4OrigOpenModal(mid);
+  };
+
+  const _v4OrigRenderAll = window.renderAll;
+  window.renderAll = function(){
+    _v4OrigRenderAll();
+    actualizarBotonHaztePro();
+  };
+
 })();

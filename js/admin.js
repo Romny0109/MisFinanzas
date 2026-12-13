@@ -824,9 +824,30 @@
   window.admBorrarTicket = async function(tid){ if(confirm('¿Eliminar este ticket?')){ await supa.from('soporte_tickets').delete().eq('id', tid); await admCargarTodo(); } };
 
   // ── OFERTAS DIRECTAS VISIBLES PARA EL USUARIO ───────────
+  let _misPagosAprobados = [];
+
+  async function _cargarMisPagosAprobados(){
+    if(!CURRENT_USER || !CURRENT_USER.auth_id) return [];
+    try {
+      const { data } = await supa
+        .from('pagos_historial')
+        .select('promo_id, estado')
+        .eq('auth_id', CURRENT_USER.auth_id)
+        .eq('estado', 'aprobado');
+      _misPagosAprobados = data || [];
+    } catch(_){
+      _misPagosAprobados = _misPagosAprobados || [];
+    }
+    return _misPagosAprobados;
+  }
+
   function _promoAplicaAUsuario(pr){
     if(!CURRENT_USER || CURRENT_USER.rol !== 'user') return false;
     if(pr.vigencia_hasta && new Date(pr.vigencia_hasta) < new Date()) return false;
+    const yaCanjeada = pr.id != null && Array.isArray(_misPagosAprobados) && _misPagosAprobados.some(
+      p => p.promo_id != null && String(p.promo_id) === String(pr.id)
+    );
+    if(yaCanjeada) return false;
     const esPro = CURRENT_USER.plan === 'pro' || CURRENT_USER.plan_vitalicio;
     const aud = pr.audiencia || 'todos_free';
     if(aud === 'todos_free') return !esPro;
@@ -840,6 +861,7 @@
     const bar = id('woltrol-promo-banner'), txt = id('woltrol-promo-txt');
     if(!bar || !txt || !CURRENT_USER || CURRENT_USER.rol !== 'user'){ if(bar) bar.style.display='none'; return; }
     try {
+      await _cargarMisPagosAprobados();
       const { data } = await supa.from('admin_promociones').select('*').eq('activo', true).eq('mostrar_banner', true).order('creado_en', { ascending: false }).limit(10);
       const vigente = (data || []).find(_promoAplicaAUsuario);
       if(vigente){
@@ -931,6 +953,7 @@
 
     // Cargar precios oficiales + ofertas + config referidos en paralelo
     try {
+      await _cargarMisPagosAprobados();
       const [precRes, promRes, refRes] = await Promise.all([
         supa.from('admin_config_precios').select('*').eq('id', 1).maybeSingle(),
         supa.from('admin_promociones').select('*').eq('activo', true).order('creado_en', { ascending: false }).limit(10),

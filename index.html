@@ -1,108 +1,2339 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Woltrol</title>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/styles.css" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0F1117">
+<title>Woltrol — Control Financiero</title>
+<link rel="icon" type="image/png" href="img/woltrol-wolf.png">
+<link rel="apple-touch-icon" sizes="180x180" href="img/woltrol-apple-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="css/main.css?v=8.0">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style id="woltrol-pro-btn-style">
+.btn-hazte-pro-woltrol {
+  background: linear-gradient(135deg, #2563eb, #6366f1);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font, 'DM Sans', system-ui, sans-serif);
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.35);
+  transition: transform .15s ease, filter .15s ease;
+}
+.btn-hazte-pro-woltrol:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.sb-pro-wrap { padding: 0 8px 8px; }
+.sb-pro-wrap .btn-hazte-pro-woltrol { width: 100%; justify-content: center; padding: 8px 12px; font-size: 12.5px; }
+</style>
+
 </head>
 <body>
-  <!-- Header Móvil con Botón Hazte Pro y Badge -->
-  <header class="mobile-header">
-    <span class="brand">WOLTROL</span>
-    <div class="mobile-actions">
-      <div id="woltrol-pro-movil"></div>
-      <span id="badge-plan-movil" class="badge-plan badge-free">FREE</span>
+<!-- ══ SPLASH INICIAL ══ -->
+<div id="splash-init" style="position:fixed;inset:0;background:var(--bg);z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-family:'DM Sans',system-ui,sans-serif"><img src="img/woltrol-wolf.png" alt="Woltrol" style="width:68px;height:68px;image-rendering:pixelated"><div style="font-size:22px;font-weight:800;color:var(--text)"><span style="color:var(--blue);font-family:'Silkscreen',monospace">Woltrol</span></div><div style="width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite"></div></div>
+<!-- ══ PANTALLA DE ACCESO BIOMÉTRICO (ESTILO BANCO - MÓVIL) ══ -->
+<div id="bio-lock-screen" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:99990;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;font-family:'DM Sans',system-ui,sans-serif">
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:20px;padding:36px 28px;max-width:380px;width:100%;box-shadow:0 16px 40px rgba(0,0,0,.35)">
+    <img src="img/woltrol-wolf.png" alt="Woltrol" style="width:76px;height:76px;image-rendering:pixelated;margin-bottom:10px;filter:drop-shadow(0 0 14px rgba(79,142,247,.35))">
+    <div style="font-family:'Silkscreen',monospace;font-size:26px;font-weight:700;color:var(--blue);margin-bottom:4px">Woltrol</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:24px" id="bio-lock-user">Hola, inicia sesión para continuar</div>
+    <button type="button" onclick="desbloquearConBiometria()" class="btn btn-p" style="width:100%;justify-content:center;padding:13px 20px;font-size:14px;border-radius:12px;margin-bottom:10px">Iniciar con Face ID / Huella</button>
+    <button type="button" onclick="usarCorreoYPassDesdeBio()" class="btn btn-g" style="width:100%;justify-content:center;padding:11px 20px;font-size:13px;border-radius:12px">Iniciar con correo y contraseña</button>
+    <div id="bio-lock-err" style="display:none;color:var(--red);font-size:12px;margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- Modal: Pregunta primer inicio para activar Face ID -->
+<div class="overlay" id="m-bio-prompt" style="z-index:99995">
+  <div class="modal" style="max-width:400px;text-align:center">
+    <div class="m-handle"></div>
+    <img src="img/woltrol-wolf.png" alt="Woltrol" style="width:52px;height:52px;image-rendering:pixelated;margin-bottom:8px">
+    <div class="m-title" style="margin-bottom:8px">¿Activar Face ID / Huella?</div>
+    <div style="font-size:13px;color:var(--text2);line-height:1.5;margin-bottom:18px">
+      ¿Quieres que tus próximos inicios de sesión en este celular sean con <strong>Face ID / Huella</strong>? Así entrarás en 1 segundo sin escribir tu correo ni contraseña.
     </div>
-  </header>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button type="button" class="btn btn-p" style="width:100%;justify-content:center;padding:12px" onclick="aceptarPromptBiometria()">Sí, activar Face ID / Huella</button>
+      <button type="button" class="btn btn-g" style="width:100%;justify-content:center;padding:10px" onclick="rechazarPromptBiometria()">Ahora no</button>
+    </div>
+  </div>
+</div>
+<!-- ══ PANTALLA DE LOGIN / REGISTRO / OTP / MIGRACIÓN ══ -->
+<div id="login-screen" style="
+  display:none;position:fixed;inset:0;
+  background:var(--bg);z-index:9999;
+  flex-direction:column;align-items:center;justify-content:center;
+  font-family:'DM Sans',system-ui,sans-serif;padding:16px;overflow-y:auto;
+">
+  <div style="
+    background:var(--bg2);border:1px solid var(--border);border-radius:20px;
+    padding:36px 32px;max-width:400px;width:100%;text-align:center;
+    box-shadow:0 16px 40px rgba(0,0,0,.35);
+  ">
+    <img src="img/woltrol-wolf.png" alt="Woltrol 8-Bit Wolf" style="width:76px;height:76px;image-rendering:pixelated;margin-bottom:8px;filter:drop-shadow(0 0 12px rgba(79,142,247,.35))"><div style="font-family:'Silkscreen',monospace;font-size:28px;font-weight:700;color:var(--blue);letter-spacing:1px;margin-bottom:2px">Woltrol</div>
+    <div style="font-size:11px;letter-spacing:2px;color:var(--text2);text-transform:uppercase;margin-bottom:22px">Control Financiero</div>
 
-  <div class="app-layout">
-    <!-- Sidebar PC con Botón Hazte Pro arriba del perfil -->
-    <aside class="sidebar">
-      <div>
-        <div class="sidebar-logo">WOLTROL</div>
-        <ul class="nav-list">
-          <li class="nav-item active">Principal</li>
-          <li class="nav-item">Compras TDC</li>
-          <li class="nav-item">Servicios</li>
-          <li class="nav-item">Ahorro</li>
-        </ul>
+    <!-- Pestañas Login / Registro -->
+    <div id="auth-tabs" style="display:flex;gap:6px;background:var(--bg3);padding:4px;border-radius:10px;border:1px solid var(--border);margin-bottom:20px">
+      <button type="button" id="tab-auth-login" onclick="switchAuthTab('login')" style="flex:1;padding:8px;border:none;border-radius:7px;background:var(--blue);color:#fff;font-weight:700;font-size:13px;cursor:pointer;font-family:var(--font)">Iniciar sesión</button>
+      <button type="button" id="tab-auth-reg" onclick="switchAuthTab('register')" style="flex:1;padding:8px;border:none;border-radius:7px;background:transparent;color:var(--text2);font-weight:600;font-size:13px;cursor:pointer;font-family:var(--font)">Crear cuenta</button>
+    </div>
+
+    <!-- VISTA: LOGIN -->
+    <div id="auth-view-login">
+      <div style="text-align:left;margin-bottom:12px">
+        <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase">Correo o usuario</label>
+        <input id="login-user" type="text" placeholder="tu@correo.com o tu usuario" autocomplete="username" class="fi" style="margin-top:4px">
       </div>
+      <div style="text-align:left;margin-bottom:18px">
+        <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase">Contraseña</label>
+        <div style="position:relative">
+          <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password" class="fi" style="margin-top:4px;padding-right:40px" onkeydown="if(event.key==='Enter')loginLocal()">
+          <button type="button" id="login-eye" onclick="togglePass('login-pass','login-eye')" aria-label="Ver/Ocultar contraseña" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;padding:4px 6px;color:var(--text2);display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+      </div>
+      <button id="btn-login-submit" onclick="loginLocal()" class="btn btn-p" style="width:100%;justify-content:center;background:var(--blue);color:#fff;font-weight:700;padding:12px">Iniciar sesión</button>
+      <button type="button" onclick="abrirRecuperarPass()" style="background:none;border:none;color:var(--blue);font-size:12px;font-weight:600;margin-top:14px;cursor:pointer;font-family:var(--font)">¿Olvidaste tu contraseña?</button>
+    </div>
 
-      <div class="sidebar-footer">
-        <div id="woltrol-pro-pc"></div>
-        <div class="user-box">
-          <div class="user-avatar">W</div>
-          <div class="user-info">
-            <div class="user-name" id="sidebar-user-name">Mi Cuenta</div>
-            <span id="badge-plan-pc" class="badge-plan badge-free">FREE</span>
+    <!-- VISTA: REGISTRO -->
+    <div id="auth-view-register" style="display:none">
+      <div style="text-align:left;margin-bottom:10px">
+        <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase">Nombre</label>
+        <input id="reg-nombre" type="text" placeholder="Tu nombre" class="fi" style="margin-top:4px">
+      </div>
+      <div style="text-align:left;margin-bottom:10px">
+        <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase">Correo electrónico</label>
+        <input id="reg-email" type="email" placeholder="tu@correo.com" class="fi" style="margin-top:4px">
+      </div>
+      <div style="text-align:left;margin-bottom:16px">
+        <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase">Contraseña (mín. 6 caracteres)</label>
+        <input id="reg-pass" type="password" placeholder="••••••••" class="fi" style="margin-top:4px" onkeydown="if(event.key==='Enter')registrarCuenta()">
+      </div>
+      <button id="btn-reg-submit" onclick="registrarCuenta()" class="btn btn-p" style="width:100%;justify-content:center;background:var(--blue);color:#fff;font-weight:700;padding:12px">Enviar código de verificación</button>
+    </div>
+
+    <!-- VISTA: VERIFICAR OTP (6 DÍGITOS) -->
+    <div id="auth-view-otp" style="display:none">
+      <div style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.5">
+        Enviamos un código de verificación a <strong id="otp-email-lbl" style="color:var(--text)"></strong>.
+      </div>
+      <input id="otp-code" type="text" inputmode="numeric" maxlength="10" placeholder="00000000" class="fi" style="text-align:center;font-size:22px;letter-spacing:4px;font-family:var(--mono);font-weight:700;margin-bottom:14px" onkeydown="if(event.key==='Enter')verificarOtp()">
+      <button id="btn-otp-submit" onclick="verificarOtp()" class="btn btn-p" style="width:100%;justify-content:center;background:var(--blue);color:#fff;font-weight:700;padding:12px">Verificar y entrar</button>
+      <div style="display:flex;justify-content:space-between;margin-top:12px">
+        <button type="button" onclick="reenviarOtp()" style="background:none;border:none;color:var(--blue);font-size:12px;cursor:pointer">Reenviar código</button>
+        <button type="button" onclick="switchAuthTab('login')" style="background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer">Volver</button>
+      </div>
+    </div>
+
+    <!-- VISTA: MIGRACIÓN AUTOMÁTICA (SOLO PIDE CORREO) -->
+    <div id="auth-view-migrate" style="display:none">
+      <div style="font-size:15px;font-weight:700;color:var(--blue);margin-bottom:6px" id="mig-hola-lbl">¡Hola! Actualizamos Woltrol</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.5">
+        Encontramos tu cuenta anterior. Para proteger tus datos, ahora entrarás con tu correo. Solo escríbelo abajo y te mandaremos un código de verificación (conservarás tu misma contraseña y todos tus datos).
+      </div>
+      <div style="text-align:left;margin-bottom:14px">
+        <label style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase">Tu correo electrónico</label>
+        <input id="mig-email" type="email" placeholder="tu@correo.com" class="fi" style="margin-top:4px" onkeydown="if(event.key==='Enter')iniciarMigracionConCorreo()">
+      </div>
+      <button id="btn-mig-submit" onclick="iniciarMigracionConCorreo()" class="btn btn-p" style="width:100%;justify-content:center;background:var(--blue);color:#fff;font-weight:700;padding:12px">Enviar código y migrar</button>
+      <button type="button" onclick="switchAuthTab('login')" style="background:none;border:none;color:var(--text3);font-size:12px;margin-top:12px;cursor:pointer">← Volver</button>
+    </div>
+
+    <div id="login-error" style="display:none;font-size:12px;color:var(--red);margin-top:12px;text-align:left;line-height:1.4"></div>
+    <div id="login-ok" style="display:none;font-size:12px;color:var(--green);margin-top:12px;text-align:left;line-height:1.4"></div>
+
+    <div style="margin-top:18px;font-size:11px;color:var(--text3)">
+      Tus datos están protegidos con cifrado y RLS en la nube.
+    </div>
+  </div>
+</div>
+
+<!-- ══ APP PRINCIPAL ══ -->
+<div id="app-wrapper" style="display:none">
+<div class="desktop-wrapper">
+<!-- ── SIDEBAR (solo desktop) ── -->
+<div class="sidebar" id="sidebar">
+  <div class="sb-logo" style="display:flex;align-items:center;gap:8px"><img src="img/woltrol-wolf.png" alt="Woltrol" style="width:26px;height:26px;image-rendering:pixelated;flex-shrink:0"><span style="color:var(--blue);font-family:'Silkscreen',monospace">Woltrol</span></div>
+  <div class="sb-date" id="sb-date">—</div>
+  <button id="notif-btn-sb" onclick="abrirNotificaciones()" title="Notificaciones" class="sb-notif-btn">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+    <span style="flex:1;text-align:left">Notificaciones</span>
+    <span id="notif-badge-sb" style="display:none;background:var(--red);color:#fff;font-size:10px;font-weight:700;min-width:18px;height:18px;border-radius:9px;padding:0 5px;align-items:center;justify-content:center">0</span>
+  </button>
+
+  <div class="sb-sep">Navegación</div>
+  <button class="sb-tab on" data-tab="principal" onclick="goSidebar('principal',this)">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <span>Principal</span>
+  </button>
+
+  <div class="sb-group-title" data-section-group="percepciones">PERCEPCIONES</div>
+  <button class="sb-tab" data-tab="extras" onclick="goSidebar('extras',this)">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+    <span>Extras</span>
+  </button>
+  <button class="sb-tab" data-tab="divisas" onclick="goSidebar('divisas',this)">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+    <span>Divisas</span>
+  </button>
+
+  <div class="sb-group-title" data-section-group="deducciones">DEDUCCIONES</div>
+  <div class="sb-tree-parent" data-section-tree="tdc">
+    <div class="sb-tab-row">
+      <button class="sb-tab" data-tab="tdc" onclick="goSidebar('tdc',this)" style="flex:1;margin-bottom:0">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+        <span>TDC</span>
+      </button>
+      <button type="button" class="sb-chev-btn" id="sb-tdc-chev" onclick="toggleTdcSubmenu(event)" title="Mostrar/Ocultar Compras y MSI">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+    </div>
+    <div class="sb-sub-group" id="sb-tdc-children">
+      <button class="sb-tab sb-sub-tab" data-tab="compras" onclick="goSidebar('compras',this)">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+        <span>Compras TDC</span>
+      </button>
+      <button class="sb-tab sb-sub-tab" data-tab="msi" onclick="goSidebar('msi',this)">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>MSI</span>
+      </button>
+    </div>
+  </div>
+  <button class="sb-tab" data-tab="servicios" onclick="goSidebar('servicios',this)">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+    <span>Servicios</span>
+  </button>
+  <button class="sb-tab" data-tab="deudas" onclick="goSidebar('deudas',this)">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+    <span>Deudas</span>
+  </button>
+  <button class="sb-tab" data-tab="otros" onclick="goSidebar('otros',this)">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+    <span>Otros</span>
+  </button>
+
+  <div class="sb-group-title" data-section-group="ahorro">AHORRO</div>
+  <button class="sb-tab" data-tab="ahorro" onclick="goSidebar('ahorro',this)">
+    <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/></svg>
+    <span>Ahorro</span>
+  </button>
+
+  <div class="sb-alert pending" id="sb-alert">Cargando...</div>
+  <div id="sb-hazte-pro-wrap" class="sb-pro-wrap" style="display:none"><button type="button" onclick="abrirCuenta('plan')" class="btn-hazte-pro-woltrol">✦ Hazte Pro</button></div>
+  <div id="sb-user-info"></div>
+</div>
+<!-- ── MAIN CONTENT ── -->
+<div class="main-content">
+  <div class="hdr">
+    <div class="hdr-top">
+      <div class="hdr-title" style="display:flex;align-items:center;gap:7px"><img src="img/woltrol-wolf.png" alt="Woltrol" style="width:24px;height:24px;image-rendering:pixelated"><span style="color:var(--blue);font-family:'Silkscreen',monospace">Woltrol</span></div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <div class="hdr-date" id="hdr-date">—</div>
+        <button type="button" id="hdr-hazte-pro-btn" onclick="abrirCuenta('plan')" class="btn-hazte-pro-woltrol" style="display:none">✦ Hazte Pro</button>
+        <button id="notif-btn" onclick="abrirNotificaciones()" title="Notificaciones" style="position:relative;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);cursor:pointer;font-size:16px">
+          🔔
+          <span id="notif-badge" style="display:none;position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;font-size:9px;font-weight:700;min-width:16px;height:16px;border-radius:8px;padding:0 4px;align-items:center;justify-content:center;font-family:var(--font)">0</span>
+        </button>
+        <div style="position:relative">
+          <button id="profile-btn" onclick="toggleProfileMenu(event)" style="display:flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);cursor:pointer;font-family:var(--font)">
+            <span id="profile-name-hdr">Usuario</span>
+            <span style="font-size:9px;color:var(--text3)">▼</span>
+          </button>
+          <div id="profile-menu" style="display:none;position:absolute;right:0;top:100%;margin-top:4px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:6px;min-width:180px;z-index:100;box-shadow:0 8px 24px rgba(0,0,0,.3)">
+            <button onclick="abrirCuenta()" class="pm-item">Administrar cuenta</button>
+            <button onclick="abrirConfig()" class="pm-item">Configuración</button>
+            <div id="admin-menu-item" style="display:none">
+              <button onclick="abrirAdmin()" class="pm-item" style="color:var(--amber)">Panel de admin</button>
+            </div>
+            <div style="border-top:1px solid var(--border);margin:4px 0"></div>
+            <button onclick="cerrarSesion()" class="pm-item" style="color:var(--red)">Cerrar sesión</button>
           </div>
         </div>
       </div>
-    </aside>
-
-    <!-- Contenido Principal -->
-    <main class="main-content">
-      <!-- Banner de Promoción (se oculta solo si ya es PRO o ya la canjeó) -->
-      <div id="promo-banner" class="promo-banner hidden">
-        <span id="promo-banner-text" class="promo-text">Promoción activa disponible</span>
-        <button id="btn-promo-ver" type="button" class="btn-promo">Ver promo</button>
+    </div>
+    <div class="alert pending" id="cobro-alert">
+      <div class="alert-dot"></div>
+      <span id="cobro-txt">Cargando...</span>
+    </div>
+    <div id="pwa-install-bar" style="display:none;margin-bottom:10px;padding:9px 12px;border-radius:10px;background:rgba(79,142,247,.12);border:1px solid rgba(79,142,247,.3);align-items:center;justify-content:space-between;gap:10px">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0">
+        <img src="img/woltrol-wolf.png" alt="Woltrol" style="width:24px;height:24px;image-rendering:pixelated;flex-shrink:0">
+        <div style="font-size:11.5px;color:var(--text);line-height:1.3"><strong>Instala Woltrol</strong><br><span style="color:var(--text2);font-size:10.5px">Acceso rápido en tu pantalla de inicio</span></div>
       </div>
-
-      <h1>Principal</h1>
-
-      <div class="grid-sections">
-        <!-- Tarjetas TDC (Límite Free: 2) -->
-        <section class="card">
-          <div class="card-header">
-            <span class="card-title">Tarjetas TDC</span>
-            <span id="limit-tdc" class="limit-pill">0 / 2 Free</span>
-          </div>
-          <ul id="list-tdc" class="item-list"></ul>
-          <button id="btn-add-tdc" type="button" class="btn-add">+ Agregar TDC</button>
-        </section>
-
-        <!-- Servicios (Límite Free: 3) -->
-        <section class="card">
-          <div class="card-header">
-            <span class="card-title">Servicios</span>
-            <span id="limit-servicios" class="limit-pill">0 / 3 Free</span>
-          </div>
-          <ul id="list-servicios" class="item-list"></ul>
-          <button id="btn-add-servicio" type="button" class="btn-add">+ Agregar Servicio</button>
-        </section>
-
-        <!-- Ahorro (Límite Free: 1) -->
-        <section class="card">
-          <div class="card-header">
-            <span class="card-title">Tarjeta de Ahorro</span>
-            <span id="limit-ahorro" class="limit-pill">0 / 1 Free</span>
-          </div>
-          <ul id="list-ahorro" class="item-list"></ul>
-          <button id="btn-add-ahorro" type="button" class="btn-add">+ Agregar Ahorro</button>
-        </section>
-      </div>
-    </main>
-  </div>
-
-  <!-- Modal Upgrade a PRO -->
-  <div id="modal-pro" class="modal-backdrop hidden">
-    <div class="modal-box">
-      <div class="modal-title">✦ Pásate a Woltrol Pro</div>
-      <p id="modal-pro-desc" class="modal-desc"></p>
-      <ul class="modal-features">
-        <li>✓ Tarjetas TDC ilimitadas (Free: máx. 2)</li>
-        <li>✓ Servicios ilimitados (Free: máx. 3)</li>
-        <li>✓ Tarjetas y cuentas de ahorro ilimitadas (Free: máx. 1)</li>
-      </ul>
-      <div class="modal-actions">
-        <button id="btn-cerrar-modal" type="button" class="btn-secondary">Cerrar</button>
-        <button id="btn-pagar-pro" type="button" class="btn-hazte-pro" style="width:auto;">Continuar al pago</button>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+        <button type="button" onclick="instalarPwaMovil()" class="btn btn-p btn-sm" style="padding:5px 10px;font-size:11px">Instalar</button>
+        <button type="button" onclick="ocultarBannerPwa()" style="background:none;border:none;color:var(--text3);font-size:16px;cursor:pointer;padding:0 4px">×</button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="main.js"></script>
+  <div id="woltrol-promo-banner" style="display:none;margin:10px 16px 0;padding:10px 14px;border-radius:10px;background:linear-gradient(90deg,rgba(79,142,247,.18),rgba(167,139,250,.18));border:1px solid rgba(79,142,247,.38);align-items:center;justify-content:space-between;gap:10px">
+    <div style="font-size:12.5px;color:var(--text);line-height:1.4" id="woltrol-promo-txt"></div>
+    <button type="button" onclick="abrirCuenta('plan')" class="btn btn-p btn-sm" style="flex-shrink:0">Ver promo</button>
+  </div>
+  <div class="tabs" id="tabs" style="display:none!important">
+    <button class="tab on" data-tab="principal" onclick="goTab('principal',this)">Principal</button>
+    <button class="tab" data-tab="extras" onclick="goTab('extras',this)">Extras</button>
+    <button class="tab" data-tab="divisas" onclick="goTab('divisas',this)">Divisas</button>
+    <button class="tab" data-tab="tdc" onclick="goTab('tdc',this)">TDC</button>
+    <button class="tab" data-tab="compras" onclick="goTab('compras',this)">Compras TDC</button>
+    <button class="tab" data-tab="msi" onclick="goTab('msi',this)">MSI</button>
+    <button class="tab" data-tab="servicios" onclick="goTab('servicios',this)">Servicios</button>
+    <button class="tab" data-tab="deudas" onclick="goTab('deudas',this)">Deudas</button>
+    <button class="tab" data-tab="otros" onclick="goTab('otros',this)">Otros</button>
+    <button class="tab" data-tab="ahorro" onclick="goTab('ahorro',this)">Ahorro</button>
+  </div>
+
+  <!-- ── BARRA INFERIOR MÓVIL (Principal estático + Carrusel Iconos + Texto) ── -->
+  <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Navegación móvil">
+    <button class="mbn-item mbn-home on" data-tab="principal" onclick="goTabBtn('principal')">
+      <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>Principal</span>
+    </button>
+    <div class="mbn-divider"></div>
+    <div class="mbn-scroll">
+      <button class="mbn-item" data-tab="tdc" onclick="goTabBtn('tdc')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+        <span>TDC</span>
+      </button>
+      <button class="mbn-item" data-tab="compras" onclick="goTabBtn('compras')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+        <span>Compras</span>
+      </button>
+      <button class="mbn-item" data-tab="msi" onclick="goTabBtn('msi')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>MSI</span>
+      </button>
+      <button class="mbn-item" data-tab="servicios" onclick="goTabBtn('servicios')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        <span>Servicios</span>
+      </button>
+      <button class="mbn-item" data-tab="deudas" onclick="goTabBtn('deudas')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <span>Deudas</span>
+      </button>
+      <button class="mbn-item" data-tab="otros" onclick="goTabBtn('otros')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span>Otros</span>
+      </button>
+      <button class="mbn-item" data-tab="ahorro" onclick="goTabBtn('ahorro')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/></svg>
+        <span>Ahorro</span>
+      </button>
+      <button class="mbn-item" data-tab="extras" onclick="goTabBtn('extras')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        <span>Extras</span>
+      </button>
+      <button class="mbn-item" data-tab="divisas" onclick="goTabBtn('divisas')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        <span>Divisas</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ══ PRINCIPAL ══ -->
+  <div class="scr on" id="scr-principal">
+    <!-- Desktop topbar -->
+    <div class="desktop-topbar" id="desktop-topbar" style="display:none">
+      <div class="dt-title" id="dt-section-name">Principal</div>
+      <div class="dt-topright">
+        <div class="pnav">
+          <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)" id="btn-prev-dt" disabled>‹</button>
+          <div class="pnav-label" id="pnav-lbl-dt">—</div>
+          <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)" id="btn-next-dt" disabled>›</button>
+          <button class="pnav-btn pnav-btn-add" onclick="agregarPeriodo()" title="Agregar periodo futuro" style="font-size:13px;color:var(--green)">+</button>
+          <button class="pnav-btn pnav-btn-del" onclick="borrarPeriodo()" title="Borrar último periodo" style="font-size:13px;color:var(--red)">×</button><button class="pnav-btn pnav-btn-trash" onclick="borrarSnapshotPeriodo()" title="Borrar snapshot del periodo navegado" style="font-size:13px;color:var(--amber);display:none">🗑</button>
+        </div>
+        <div class="modo-pill" style="cursor:default"><span id="modo-lbl-dt">Quincenal</span></div>
+      </div>
+    </div>
+
+    <!-- Mobile pnav -->
+    <div class="pnav mobile-only">
+      <button class="pnav-btn pnav-btn-prev" id="btn-prev" onclick="navPeriod(-1)" disabled>‹</button>
+      <div class="pnav-label" id="pnav-lbl">—</div>
+      <button class="pnav-btn pnav-btn-next" id="btn-next" onclick="navPeriod(1)" disabled>›</button>
+      <button class="pnav-btn pnav-btn-add" onclick="agregarPeriodo()" style="font-size:13px;color:var(--green)">+</button>
+      <button class="pnav-btn pnav-btn-del" onclick="borrarPeriodo()" style="font-size:13px;color:var(--red)">×</button><button class="pnav-btn pnav-btn-trash" onclick="borrarSnapshotPeriodo()" title="Borrar snapshot del periodo navegado" style="font-size:13px;color:var(--amber);display:none">🗑</button>
+      <div class="modo-pill" style="cursor:default">
+        <span id="modo-lbl">Quincenal</span>
+      </div>
+    </div>
+
+    <!-- Sueldo config — compact bar on desktop -->
+    <div class="card sueldo-desktop-bar" style="margin-bottom:12px">
+      <div class="card-hdr">
+        <span>Sueldo del periodo</span>
+        <div class="tog-wrap" style="gap:8px">
+          <span class="tog-l">Fijo</span>
+          <div class="tog on" id="tog-fijo" onclick="toggleFijo()"><div class="tog-dot"></div></div>
+        </div>
+      </div>
+      <!-- Toggle visible en desktop (fuera del card-hdr que se oculta) -->
+      <div class="tog-wrap-desktop" style="display:none;gap:.5vw;align-items:center">
+        <span style="font-size:.72vw;color:var(--sb-text)">Fijo</span>
+        <div class="tog on" id="tog-fijo-dt" onclick="toggleFijo()"><div class="tog-dot"></div></div>
+      </div>
+      <div class="frow">
+        <div class="fg">
+          <div class="fl">Monto del periodo (MXN)</div>
+          <input class="fi" type="number" id="inp-sueldo" placeholder="0" oninput="onSueldoChange()" inputmode="decimal">
+        </div>
+      </div>
+      <div class="ibox" id="fijo-note">Activa "Fijo" para que el monto se repita en todos los periodos.</div>
+    </div>
+
+    <!-- Cierre de periodo -->
+    <div class="period-close-banner" id="close-banner">
+      <div class="period-close-title" id="close-title">Periodo activo</div>
+      <div class="period-close-sub" id="close-sub">¿Quieres guardar este periodo?</div>
+      <div class="period-close-btns">
+        <button class="btn btn-g btn-sm" style="flex:1" onclick="editarAntesCerrar()">Editar antes</button>
+        <button class="btn btn-success btn-sm" style="flex:2" onclick="cerrarPeriodo()">Guardar y continuar</button>
+      </div>
+    </div>
+
+    <!-- Tarjeta chiquita: Acumulado USD (solo si la sección Divisas está activa) -->
+    <div id="dash-usd-card" data-section="divisas" style="display:none;background:linear-gradient(90deg, rgba(34,197,94,.10), rgba(74,222,128,.04));border:1px solid var(--green);border-radius:10px;padding:10px 14px;margin-bottom:12px;cursor:pointer" onclick="goSidebar('divisas');goTab('divisas');">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-size:20px">💵</span>
+          <div>
+            <div style="font-size:11px;color:var(--text2)">Acumulado en dólares</div>
+            <div id="dash-usd-monto" style="font-size:16px;font-weight:800;color:var(--green);font-family:var(--mono)">USD $0.00</div>
+          </div>
+        </div>
+        <div style="text-align:right">
+          <div id="dash-usd-mxn" style="font-size:13px;color:var(--text2)">≈ MXN $0.00</div>
+          <div style="font-size:10px;color:var(--text3)">ver más →</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Percepciones / Deducciones / Disponible -->
+    <div class="two-col">
+      <div class="col-card">
+        <div class="col-hdr g">PERCEPCIONES</div>
+        <div class="row">
+          <div><div class="row-l">Sueldo</div></div>
+          <div class="row-a pos" id="p-sueldo">$0.00</div>
+        </div>
+        <div class="row" data-section="extras">
+          <div class="row-lnk" onclick="goTabBtn('extras')">Extras ↗</div>
+          <div class="row-a pos" id="p-extras">$0.00</div>
+        </div>
+        <div class="div"></div>
+        <div class="tot-row"><div class="tot-l">Total</div><div class="tot-a pos" id="tot-perc">$0.00</div></div>
+      </div>
+      <div class="col-card">
+        <div class="col-hdr r">DEDUCCIONES</div>
+        <div class="row" data-section="servicios">
+          <div class="row-lnk" onclick="goTabBtn('servicios')">Servicios ↗</div>
+          <div class="row-a neg" id="d-svc">$0.00</div>
+        </div>
+        <div class="row" data-section="tdc">
+          <div class="row-lnk" onclick="goTabBtn('compras')">Compras TDC ↗</div>
+          <div class="row-a neg" id="d-tdc">$0.00</div>
+        </div>
+        <div class="row" data-section="msi">
+          <div class="row-lnk" onclick="goTabBtn('msi')">MSI ↗</div>
+          <div class="row-a neg" id="d-msi">$0.00</div>
+        </div>
+        <div class="row" data-section="deudas">
+          <div class="row-lnk" onclick="goTabBtn('deudas')">Deudas ↗</div>
+          <div class="row-a neg" id="d-deu">$0.00</div>
+        </div>
+        <div class="row" data-section="otros">
+          <div class="row-lnk" onclick="goTabBtn('otros')">Otros gastos ↗</div>
+          <div class="row-a neg" id="d-otros">$0.00</div>
+        </div>
+        <div class="row" data-section="ahorro">
+          <div class="row-lnk" onclick="goTabBtn('ahorro')">Ahorro ↗</div>
+          <div class="row-a neg" id="d-aho">$0.00</div>
+        </div>
+        <div class="div"></div>
+        <div class="tot-row"><div class="tot-l">Total</div><div class="tot-a neg" id="tot-dedu">$0.00</div></div>
+      </div>
+
+      <!-- Disponible — 3ra columna en desktop, card separada en mobile -->
+      <div class="disp" id="disp-card">
+        <div>
+          <div class="disp-l">Disponible del periodo</div>
+          <div class="disp-a" id="disponible">$0.00</div>
+        </div>
+        <div class="disp-extra">
+          <div class="disp-extra-item">
+            <div class="de-l">Periodo hasta</div>
+            <div class="de-v" id="disp-fin">—</div>
+          </div>
+          <div class="disp-extra-item">
+            <div class="de-l">Próximo cobro</div>
+            <div class="de-v blue" id="disp-next">—</div>
+          </div>
+          <div class="disp-extra-item">
+            <div class="de-l">Ahorro periodo</div>
+            <div class="de-v green" id="disp-ahorro">$0.00</div>
+          </div>
+          <div class="disp-extra-item">
+            <div class="de-l">Ahorro acumulado</div>
+            <div class="de-v green" id="disp-ahorro-acum">$0.00</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Disponible mobile (solo visible en mobile, oculto en desktop) -->
+    <div class="disp mobile-disp" style="margin-bottom:12px">
+      <div class="disp-l">Disponible del periodo</div>
+      <div class="disp-a" id="disponible-m">$0.00</div>
+    </div>
+
+    <!-- Gráfica visual de distribución del periodo -->
+    <div class="dash-chart-card" id="dash-chart-card" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px">
+        <span>📊 Distribución de tu periodo</span>
+        <span id="dash-chart-pct" style="font-family:var(--mono);color:var(--green)">100%</span>
+      </div>
+      <div class="dash-bar-track" id="dash-bar-track"></div>
+      <div class="dash-chart-leg" id="dash-chart-leg"></div>
+    </div>
+
+    <div class="mets mets-v4">
+      <div class="met">
+        <div class="met-l">Ganado este mes</div>
+        <div class="met-v g" id="m-mes-g">$0.00</div>
+      </div>
+      <div class="met">
+        <div class="met-l">Gastado este mes</div>
+        <div class="met-v r" id="m-mes-r">$0.00</div>
+      </div>
+      <div class="met">
+        <div class="met-l">Ahorro acumulado</div>
+        <div class="met-v g" id="m-ahorro-acum">$0.00</div>
+      </div>
+      <div class="met">
+        <div class="met-l">Acumulado del año</div>
+        <div class="met-v a" id="m-acum">$0.00</div>
+        <div class="met-sub">Ganado <span id="m-ano-g">$0</span> · Gastado <span id="m-ano-r">$0</span></div>
+        <span id="m-disp" style="display:none">$0</span>
+      </div>
+    </div>
+
+    <!-- Desglose de periodo guardado (read-only, solo visible para periodos pasados) -->
+    <div id="periodo-desglose" style="display:none"></div>
+
+    <!-- fin métricas -->
+  </div>
+
+  <!-- ══ SERVICIOS ══ -->
+  <div class="scr" id="scr-servicios">
+    <div class="desktop-topbar" style="display:none">
+      <div class="dt-title">Servicios</div>
+      <div class="dt-topright">
+        <div class="pnav">
+          <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+          <div class="pnav-label" id="pnav-lbl-svc-dt">—</div>
+          <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+          <button class="pnav-btn pnav-btn-add" onclick="agregarPeriodo()" style="font-size:13px;color:var(--green)">+</button>
+          <button class="pnav-btn pnav-btn-del" onclick="borrarPeriodo()" style="font-size:13px;color:var(--red)">×</button><button class="pnav-btn pnav-btn-trash" onclick="borrarSnapshotPeriodo()" title="Borrar snapshot del periodo navegado" style="font-size:13px;color:var(--amber);display:none">🗑</button>
+        </div>
+      </div>
+    </div>
+    <div class="pnav mobile-only">
+      <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+      <div class="pnav-label" id="pnav-lbl-svc">—</div>
+      <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+      <button class="pnav-btn pnav-btn-add" onclick="agregarPeriodo()" style="font-size:13px;color:var(--green)">+</button>
+      <button class="pnav-btn pnav-btn-del" onclick="borrarPeriodo()" style="font-size:13px;color:var(--red)">×</button><button class="pnav-btn pnav-btn-trash" onclick="borrarSnapshotPeriodo()" title="Borrar snapshot del periodo navegado" style="font-size:13px;color:var(--amber);display:none">🗑</button>
+    </div>
+    <div class="card">
+      <div class="card-hdr"><span>Servicios fijos</span>
+        <div style="display:flex;gap:6px">
+          <button class="clear-btn" onclick="limpiarServicios()">Limpiar</button>
+          <button class="add-btn" onclick="openModal('m-svc')">+ agregar</button>
+        </div>
+      </div>
+      <div id="svc-list"><div class="empty"><div class="empty-icon">—</div>Sin servicios — agrega el primero</div></div>
+      <div class="div"></div>
+      <div class="tot-row"><div class="tot-l">Total a reservar este periodo</div><div class="tot-a neg" id="tot-svc">$0.00</div></div>
+    </div>
+  </div>
+
+  <!-- ══ EXTRAS ══ -->
+  <div class="scr" id="scr-extras">
+    <div class="desktop-topbar" style="display:none">
+      <div class="dt-title">Ingresos Extra</div>
+      <div class="dt-topright">
+        <div class="pnav">
+          <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+          <div class="pnav-label" id="pnav-lbl-ext-dt">—</div>
+          <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+          <button class="pnav-btn pnav-btn-add" onclick="agregarPeriodo()" style="font-size:13px;color:var(--green)">+</button>
+          <button class="pnav-btn pnav-btn-del" onclick="borrarPeriodo()" style="font-size:13px;color:var(--red)">×</button><button class="pnav-btn pnav-btn-trash" onclick="borrarSnapshotPeriodo()" title="Borrar snapshot del periodo navegado" style="font-size:13px;color:var(--amber);display:none">🗑</button>
+        </div>
+      </div>
+    </div>
+    <div class="pnav mobile-only">
+      <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+      <div class="pnav-label" id="pnav-lbl-ext">—</div>
+      <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+      <button class="pnav-btn pnav-btn-add" onclick="agregarPeriodo()" style="font-size:13px;color:var(--green)">+</button>
+      <button class="pnav-btn pnav-btn-del" onclick="borrarPeriodo()" style="font-size:13px;color:var(--red)">×</button><button class="pnav-btn pnav-btn-trash" onclick="borrarSnapshotPeriodo()" title="Borrar snapshot del periodo navegado" style="font-size:13px;color:var(--amber);display:none">🗑</button>
+    </div>
+    <div class="card">
+      <div class="card-hdr"><span>Ingresos extra</span>
+        <div style="display:flex;gap:6px">
+          <button class="clear-btn" onclick="limpiarExtras()">Limpiar</button>
+          <button class="add-btn" onclick="openModal('m-ext')">+ agregar</button>
+        </div>
+      </div>
+      <div id="ext-list"><div class="empty"><div class="empty-icon">—</div>Sin ingresos extra este periodo</div></div>
+      <div class="div"></div>
+      <div class="tot-row"><div class="tot-l">Total extras incluidos</div><div class="tot-a pos" id="tot-ext">$0.00</div></div>
+    </div>
+  </div>
+
+  <!-- ══ COMPRAS TDC (Quincenal / Semanal) ══ -->
+  <div class="scr" id="scr-compras">
+    <div class="desktop-topbar" style="display:none">
+      <div class="dt-title">Compras TDC</div>
+      <div class="dt-topright">
+        <div class="pnav">
+          <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+          <div class="pnav-label" id="pnav-lbl-comp-dt">—</div>
+          <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+          <button class="pnav-btn pnav-btn-add" onclick="agregarPeriodo()" style="font-size:13px;color:var(--green)">+</button>
+          <button class="pnav-btn pnav-btn-del" onclick="borrarPeriodo()" style="font-size:13px;color:var(--red)">×</button><button class="pnav-btn pnav-btn-trash" onclick="borrarSnapshotPeriodo()" title="Borrar snapshot del periodo navegado" style="font-size:13px;color:var(--amber);display:none">🗑</button>
+        </div>
+      </div>
+    </div>
+    <div class="pnav mobile-only">
+      <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+      <div class="pnav-label" id="pnav-lbl-comp">—</div>
+      <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+      <button class="pnav-btn pnav-btn-add" onclick="agregarPeriodo()" style="font-size:13px;color:var(--green)">+</button>
+      <button class="pnav-btn pnav-btn-del" onclick="borrarPeriodo()" style="font-size:13px;color:var(--red)">×</button><button class="pnav-btn pnav-btn-trash" onclick="borrarSnapshotPeriodo()" title="Borrar snapshot del periodo navegado" style="font-size:13px;color:var(--amber);display:none">🗑</button>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <span>🛒 Compras de tarjeta en este periodo</span>
+        <div style="display:flex;gap:6px">
+          <button class="clear-btn" onclick="limpiarMovimientos()">Limpiar</button>
+          <button class="add-btn" onclick="abrirAgregarMov()">+ Agregar compra</button>
+        </div>
+      </div>
+      <div id="mov-corte-lbl" style="font-size:11px;color:var(--text2);margin:-6px 0 10px 0;line-height:1.4"></div>
+      <div id="tdc-filtro-tabs" class="chip-row" style="margin-bottom:12px"></div>
+      <div id="mov-totales-box" style="margin-bottom:12px"></div>
+      <div id="mov-list"><div class="empty"><div class="empty-icon">—</div>Sin compras registradas — agrega la primera</div></div>
+    </div>
+    <div class="card" style="border-color:rgba(79,142,247,.3);background:rgba(79,142,247,.04)">
+      <div class="tot-row" style="padding:0">
+        <div class="tot-l">Total Compras TDC este periodo (solo lo mío)</div>
+        <div class="tot-a neg" id="tot-tdc">$0.00</div>
+      </div>
+      <div style="font-size:10px;color:var(--text3);margin-top:5px" id="tdc-breakdown">—</div>
+    </div>
+  </div>
+
+  <!-- ══ TDC (Estado de Cuenta por Tarjeta) ══ -->
+  <div class="scr" id="scr-tdc">
+    <div class="desktop-topbar" style="display:none">
+      <div class="dt-title">Tarjetas de Crédito</div>
+      <div class="dt-topright">
+        <button class="btn btn-g btn-sm" onclick="abrirExportPdfTdc()">Exportar PDF</button>
+        <button class="btn btn-p btn-sm" onclick="abrirAgregarTar()">+ Agregar tarjeta</button>
+      </div>
+    </div>
+    <div class="mobile-action-bar mobile-only" style="gap:8px;margin-bottom:12px">
+      <button class="btn btn-p btn-sm" style="flex:1;justify-content:center" onclick="abrirAgregarTar()">+ Agregar tarjeta</button>
+      <button class="btn btn-g btn-sm" style="flex:1;justify-content:center" onclick="abrirExportPdfTdc()">Exportar PDF</button>
+    </div>
+    <div id="tdc-cards-list" class="tdc-grid"></div>
+    <div class="card">
+      <div class="card-hdr">
+        <span>Estado de cuenta por corte</span>
+        <div style="display:flex;gap:6px;align-items:center">
+          <button class="add-btn" id="btn-ajuste-corte" onclick="abrirAjusteCorteTdc()" style="display:none">Ajustar fechas de corte</button>
+        </div>
+      </div>
+      <div id="tdc-edo-tabs" class="chip-row" style="margin-bottom:12px"></div>
+      <div class="pnav" id="tdc-corte-nav" style="display:none;margin-bottom:12px">
+        <button class="pnav-btn" onclick="navCorteTdc(-1)">‹</button>
+        <div class="pnav-label" id="tdc-corte-lbl">—</div>
+        <button class="pnav-btn" onclick="navCorteTdc(1)">›</button>
+      </div>
+      <div id="tdc-edo-resumen" style="margin-bottom:12px"></div>
+      <div id="tdc-edo-lista"></div>
+      <div id="msi-list" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- ══ MSI ══ -->
+  <div class="scr" id="scr-msi">
+    <div class="desktop-topbar" style="display:none">
+      <div class="dt-title">MSI — Meses Sin Intereses</div>
+      <div class="dt-topright">
+        <div class="pnav">
+          <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+          <div class="pnav-label" id="pnav-lbl-msi">—</div>
+          <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+          <button class="pnav-btn pnav-btn-add" onclick="agregarPeriodo()" style="font-size:13px;color:var(--green)">+</button>
+          <button class="pnav-btn pnav-btn-del" onclick="borrarPeriodo()" style="font-size:13px;color:var(--red)">×</button><button class="pnav-btn pnav-btn-trash" onclick="borrarSnapshotPeriodo()" title="Borrar snapshot del periodo navegado" style="font-size:13px;color:var(--amber);display:none">🗑</button>
+        </div>
+      </div>
+    </div>
+    <div class="pnav mobile-only">
+      <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+      <div class="pnav-label" id="pnav-lbl-msi-m">—</div>
+      <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+      <button class="pnav-btn pnav-btn-add" onclick="agregarPeriodo()" style="font-size:13px;color:var(--green)">+</button>
+      <button class="pnav-btn pnav-btn-del" onclick="borrarPeriodo()" style="font-size:13px;color:var(--red)">×</button><button class="pnav-btn pnav-btn-trash" onclick="borrarSnapshotPeriodo()" title="Borrar snapshot del periodo navegado" style="font-size:13px;color:var(--amber);display:none">🗑</button>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <span>Meses Sin Intereses</span>
+        <button class="add-btn" onclick="abrirAgregarMsi()">+ Agregar MSI</button>
+      </div>
+      <!-- Sub-pestañas Activos / Finalizados -->
+      <div class="modo-sw" style="margin-bottom:12px">
+        <button class="msw-btn on" id="msi-tab-activos" onclick="setMsiVista('activos')">Activos</button>
+        <button class="msw-btn" id="msi-tab-finalizados" onclick="setMsiVista('finalizados')">Finalizados (Historial)</button>
+      </div>
+      <!-- Filtro por tarjeta -->
+      <div id="msi-filtro-tabs" class="chip-row" style="margin-bottom:10px"></div>
+      <!-- Caja informativa de totales -->
+      <div id="msi-totales-box" style="margin-bottom:12px"></div>
+      <div id="msi-section-list"><div class="empty">Sin MSI registrados</div></div>
+    </div>
+    <div class="card" id="msi-footer-card" style="border-color:rgba(167,139,250,.3);background:rgba(167,139,250,.04)">
+      <div class="tot-row" style="padding:0">
+        <div class="tot-l">Total MSI este periodo</div>
+        <div class="tot-a neg" id="tot-msi-section">$0.00</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ DEUDAS ══ -->
+  <div class="scr" id="scr-deudas">
+    <div class="desktop-topbar" style="display:none">
+      <div class="dt-title">Deudas Fijas</div>
+      <div class="dt-topright">
+        <div class="pnav">
+          <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)" id="btn-prev-deu">‹</button>
+          <div class="pnav-label" id="pnav-lbl-deu">—</div>
+          <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)" id="btn-next-deu">›</button>
+          <button class="pnav-btn pnav-btn-add" onclick="agregarPeriodo()" style="font-size:13px;color:var(--green)">+</button>
+          <button class="pnav-btn pnav-btn-del" onclick="borrarPeriodo()" style="font-size:13px;color:var(--red)">×</button><button class="pnav-btn pnav-btn-trash" onclick="borrarSnapshotPeriodo()" title="Borrar snapshot del periodo navegado" style="font-size:13px;color:var(--amber);display:none">🗑</button>
+        </div>
+      </div>
+    </div>
+    <div class="pnav mobile-only">
+      <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+      <div class="pnav-label" id="pnav-lbl-deudas">—</div>
+      <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+      <button class="pnav-btn pnav-btn-add" onclick="agregarPeriodo()" style="font-size:13px;color:var(--green)">+</button>
+      <button class="pnav-btn pnav-btn-del" onclick="borrarPeriodo()" style="font-size:13px;color:var(--red)">×</button><button class="pnav-btn pnav-btn-trash" onclick="borrarSnapshotPeriodo()" title="Borrar snapshot del periodo navegado" style="font-size:13px;color:var(--amber);display:none">🗑</button>
+    </div>
+    <div class="card">
+      <div class="card-hdr"><span>Deudas fijas</span>
+        <div style="display:flex;gap:6px">
+          <button class="clear-btn" onclick="limpiarDeudas()">Limpiar</button>
+          <button class="add-btn" onclick="openModal('m-deu')">+ agregar</button>
+        </div>
+      </div>
+      <div id="deu-list"><div class="empty"><div class="empty-icon">—</div>Sin deudas registradas</div></div>
+      <div class="div"></div>
+      <div class="tot-row"><div class="tot-l">Total deducciones deudas</div><div class="tot-a neg" id="tot-deu">$0.00</div></div>
+    </div>
+  </div>
+
+  <!-- ══ OTROS GASTOS ══ -->
+  <div class="scr" id="scr-otros">
+    <div class="desktop-topbar" style="display:none">
+      <div class="dt-title">Otros Gastos</div>
+      <div class="dt-topright">
+        <div class="pnav">
+          <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+          <div class="pnav-label" id="pnav-lbl-otros">—</div>
+          <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+        </div>
+      </div>
+    </div>
+    <div class="pnav mobile-only">
+      <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+      <div class="pnav-label" id="pnav-lbl-otrosg">—</div>
+      <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+    </div>
+    <div class="card">
+      <div class="card-hdr"><span>Otros gastos del periodo</span>
+        <div style="display:flex;gap:6px">
+          <button class="clear-btn" onclick="limpiarOtros()">Limpiar</button>
+          <button class="add-btn" onclick="abrirOtros()">+ agregar</button>
+        </div>
+      </div>
+      <div id="otros-list"><div class="empty"><div class="empty-icon">—</div>Sin gastos extra — agrega el primero</div></div>
+      <div class="div"></div>
+      <div class="tot-row"><div class="tot-l">Total otros gastos</div><div class="tot-a neg" id="tot-otros">$0.00</div></div>
+    </div>
+  </div>
+
+  <!-- ══ DIVISAS (Dólares) ══ -->
+  <div class="scr" id="scr-divisas">
+    <div class="desktop-topbar" style="display:none">
+      <div class="dt-title">💵 Divisas</div>
+      <div class="dt-date" id="dt-date-div">—</div>
+    </div>
+
+    <!-- Tarjeta principal de acumulado -->
+    <div class="card" style="background:linear-gradient(135deg, rgba(34,197,94,.12), rgba(74,222,128,.05));border-color:var(--green)">
+      <div class="card-hdr"><span>💵 Acumulado</span></div>
+      <div style="text-align:center;padding:12px 8px">
+        <div style="font-size:13px;color:var(--text2);margin-bottom:4px">Tienes en dólares</div>
+        <div id="div-acum-usd" style="font-size:28px;font-weight:800;color:var(--green);font-family:var(--mono)">USD $0.00</div>
+        <div id="div-acum-mxn" style="font-size:14px;color:var(--text2);margin-top:6px">≈ MXN $0.00</div>
+        <div id="div-tc-info" style="font-size:11px;color:var(--text3);margin-top:8px">Tipo de cambio: cargando...</div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn btn-g" style="flex:1;background:var(--green);color:#fff;border:none" onclick="abrirAgregarDivisa()">+ Agregar dólares</button>
+        <button class="btn btn-g" style="flex:1;background:var(--blue);color:#fff;border:none" onclick="abrirCambioDivisa()">Cambiar a MXN</button>
+      </div>
+    </div>
+
+    <!-- Historial de movimientos -->
+    <div class="card">
+      <div class="card-hdr"><span>📜 Historial</span></div>
+      <div id="div-hist-list"></div>
+    </div>
+  </div>
+
+  <!-- ══ AHORRO (Apartados por Periodo) ══ -->
+  <div class="scr" id="scr-ahorro">
+    <div class="desktop-topbar" style="display:none">
+      <div class="dt-title">Ahorro — Apartados</div>
+      <div class="dt-topright">
+        <div class="pnav">
+          <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+          <div class="pnav-label" id="pnav-lbl-aho-dt">—</div>
+          <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+        </div>
+        <button class="btn btn-g btn-sm" onclick="abrirExportPdfAho()">Exportar PDF</button>
+        <button class="btn btn-p btn-sm" onclick="abrirNuevoApartado()">+ Nuevo apartado</button>
+      </div>
+    </div>
+    <div class="pnav mobile-only">
+      <button class="pnav-btn pnav-btn-prev" onclick="navPeriod(-1)">‹</button>
+      <div class="pnav-label" id="pnav-lbl-aho">—</div>
+      <button class="pnav-btn pnav-btn-next" onclick="navPeriod(1)">›</button>
+    </div>
+    <div class="mobile-action-bar mobile-only" style="gap:8px;margin-bottom:12px">
+      <button class="btn btn-p btn-sm" style="flex:1;justify-content:center" onclick="abrirNuevoApartado()">+ Nuevo apartado</button>
+      <button class="btn btn-g btn-sm" style="flex:1;justify-content:center" onclick="abrirExportPdfAho()">Exportar PDF</button>
+    </div>
+
+    <div class="aho-summary-grid">
+      <div class="card aho-sum-card">
+        <div class="fl">Ahorrado en este periodo</div>
+        <div class="aho-sum-val g" id="aho-v4-periodo">$0.00</div>
+        <div class="aho-sum-sub">Suma de tus aportes (manuales y automáticos) en este periodo</div>
+      </div>
+      <div class="card aho-sum-card">
+        <div class="fl">Total acumulado en apartados</div>
+        <div class="aho-sum-val b" id="aho-v4-total">$0.00</div>
+        <div class="aho-sum-sub">Saldo total acumulado hasta el periodo seleccionado</div>
+      </div>
+    </div>
+
+    <div id="aho-apartados-list" class="aho-apartados-grid"></div>
+
+    <!-- Contenedor legacy oculto para compatibilidad con renderAhorroConfig -->
+    <div style="display:none">
+      <button id="msw-pct"></button><button id="msw-fix"></button>
+      <div id="aho-pct-block">
+        <input type="range" id="pct-sl" value="10"><span id="pct-lbl">10%</span>
+        <svg><circle id="ring-arc"></circle></svg><span id="ring-lbl">10%</span>
+        <span id="aho-amt">$0</span><span id="aho-sub"></span>
+        <input id="aho-inp"><div id="aho-box"></div>
+      </div>
+      <div id="aho-fix-block"><input id="aho-fijo"><input id="aho-pct-eq"></div>
+      <div id="aho-hist"></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end .desktop-wrapper -->
+</div><!-- end #app-wrapper -->
+
+<!-- ══ MODO ADMIN (FASE 3 v7.3: PANEL PROFESIONAL COMPLETO) ══ -->
+<div id="admin-mode-wrapper" style="display:none">
+  <div class="adm-layout">
+    <!-- SIDEBAR IZQUIERDO (PC >= 1080px) -->
+    <aside class="adm-sidebar">
+      <div style="display:flex;align-items:center;gap:9px;padding:0 8px;margin-bottom:4px">
+        <img src="img/woltrol-wolf.png" alt="Woltrol" style="width:28px;height:28px;image-rendering:pixelated;flex-shrink:0">
+        <div>
+          <div style="font-family:'Silkscreen',monospace;font-size:15px;color:var(--amber);line-height:1.1">Woltrol</div>
+          <div style="font-size:10px;color:var(--text3)" id="adm-role-lbl">Superadmin</div>
+        </div>
+      </div>
+
+      <div class="sb-sep" style="margin-top:16px">Panel de Control</div>
+      <button type="button" class="sb-tab adm-ntab on" data-atab="resumen" onclick="switchAdminTab('resumen')">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        <span>Dashboard</span>
+      </button>
+      <button type="button" class="sb-tab adm-ntab" data-atab="finanzas" onclick="switchAdminTab('finanzas')">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        <span>Gastos y Ventas</span>
+      </button>
+      <button type="button" class="sb-tab adm-ntab" data-atab="usuarios" onclick="switchAdminTab('usuarios')">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Usuarios</span>
+      </button>
+      <button type="button" class="sb-tab adm-ntab" data-atab="equipo" onclick="switchAdminTab('equipo')">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>Equipo</span>
+      </button>
+      <button type="button" class="sb-tab adm-ntab" data-atab="precios" onclick="switchAdminTab('precios')">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+        <span>Precios y Promos</span>
+      </button>
+      <button type="button" class="sb-tab adm-ntab" data-atab="soporte" onclick="switchAdminTab('soporte')">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span style="flex:1">Soporte</span>
+        <span id="adm-sup-badge" style="display:none;background:var(--red);color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:10px">0</span>
+      </button>
+
+      <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--border)">
+        <button type="button" class="btn btn-g" style="width:100%;justify-content:center" onclick="salirModoAdmin()">← Volver a la app</button>
+      </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL ADMIN -->
+    <main class="adm-main">
+      <!-- Header móvil compacto -->
+      <div class="adm-mob-hdr">
+        <div style="display:flex;align-items:center;gap:8px">
+          <img src="img/woltrol-wolf.png" alt="Woltrol" style="width:24px;height:24px;image-rendering:pixelated">
+          <span style="font-family:'Silkscreen',monospace;font-size:14px;color:var(--amber)">ADMIN</span>
+        </div>
+        <button type="button" class="btn btn-g btn-sm" onclick="salirModoAdmin()">← App</button>
+      </div>
+
+      <div class="adm-content-inner">
+        <div class="adm-pc-hdr">
+          <div class="adm-pc-title" id="adm-pc-title">Dashboard General</div>
+          <button type="button" class="btn btn-g btn-sm" onclick="admRefrescar()">Actualizar datos</button>
+        </div>
+
+        <!-- ══ TAB 1: DASHBOARD ANALÍTICO ══ -->
+        <div class="adm-pane on" id="apane-resumen">
+          <div class="adm-kpis">
+            <div class="adm-kpi"><div class="adm-kpi-l">Total Clientes</div><div class="adm-kpi-v a" id="adm-kpi-usr">0</div><div class="adm-kpi-s" id="adm-kpi-usr-sub">0 Free · 0 Pro</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Activos Hoy</div><div class="adm-kpi-v g" id="adm-kpi-hoy">0</div><div class="adm-kpi-s" id="adm-kpi-sem-sub">0 esta semana</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Ingresos del Mes</div><div class="adm-kpi-v b" id="adm-kpi-ing">$0.00</div><div class="adm-kpi-s" id="adm-kpi-ing-sub">0 pagos aprobados</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Ganancia Neta Real</div><div class="adm-kpi-v g" id="adm-kpi-net">$0.00</div><div class="adm-kpi-s" id="adm-kpi-gas-sub">Gastos: $0.00/mes</div></div>
+          </div>
+
+          <div class="adm-grid-2" style="margin-bottom:14px">
+            <div class="card" style="margin-bottom:0">
+              <div class="card-hdr"><span>Distribución de Planes</span></div>
+              <div class="adm-donut-wrap">
+                <div class="adm-donut" id="adm-donut-plans">
+                  <div class="adm-donut-hole">
+                    <div class="adm-donut-num" id="adm-donut-total">0</div>
+                    <div class="adm-donut-lbl">Clientes</div>
+                  </div>
+                </div>
+                <div class="adm-donut-legend" id="adm-donut-legend"></div>
+              </div>
+            </div>
+
+            <div class="card" style="margin-bottom:0">
+              <div class="card-hdr"><span>Frecuencia de Uso (Última apertura)</span></div>
+              <div id="adm-freq-bars" class="adm-bars-list"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hdr">
+              <span>Secciones más usadas de la app</span>
+              <span style="font-size:11px;color:var(--text3);text-transform:none;font-weight:500">Basado en aperturas de clientes</span>
+            </div>
+            <div id="adm-sec-bars" class="adm-bars-list"></div>
+          </div>
+        </div>
+
+        <!-- ══ TAB 2: GASTOS PROPIOS Y VENTAS ══ -->
+        <div class="adm-pane" id="apane-finanzas" style="display:none">
+          <div class="adm-kpis adm-kpis-3">
+            <div class="adm-kpi"><div class="adm-kpi-l">Ingresos del Mes</div><div class="adm-kpi-v g" id="adm-fin-ing">$0.00</div><div class="adm-kpi-s">Suscripciones aprobadas</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Gastos App / Mes</div><div class="adm-kpi-v r" id="adm-fin-gas">$0.00</div><div class="adm-kpi-s">Corte mensual estimado</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Ganancia Neta Real</div><div class="adm-kpi-v b" id="adm-fin-net">$0.00</div><div class="adm-kpi-s">Margen del mes</div></div>
+          </div>
+
+          <div class="adm-grid-2">
+            <div class="card">
+              <div class="card-hdr"><span>Gastos propios de la app</span></div>
+              <div class="frow">
+                <div class="fg"><div class="fl">Concepto</div><input class="fi" id="adm-g-concepto" placeholder="Ej. Dominio, Resend, Sueldo"></div>
+                <div class="fg"><div class="fl">Monto MXN</div><input class="fi" type="number" id="adm-g-monto" placeholder="250" step="0.01"></div>
+              </div>
+              <div class="frow">
+                <div class="fg"><div class="fl">Frecuencia</div>
+                  <select class="fi" id="adm-g-freq">
+                    <option value="semanal">Semanal</option>
+                    <option value="quincenal">Quincenal</option>
+                    <option value="mensual" selected>Mensual</option>
+                    <option value="anual">Anual</option>
+                    <option value="unico">Pago único</option>
+                  </select>
+                </div>
+                <div class="fg" style="justify-content:flex-end">
+                  <button type="button" class="btn btn-p" style="justify-content:center" onclick="admAgregarGasto()">+ Agregar gasto</button>
+                </div>
+              </div>
+              <div id="adm-gastos-list" style="margin-top:10px"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-hdr"><span>Historial de ventas / pagos</span></div>
+              <div id="adm-pagos-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══ TAB 3: USUARIOS (CONTEOS + SUPER FILTROS + TABLA COMPLETA) ══ -->
+        <div class="adm-pane" id="apane-usuarios" style="display:none">
+          <div class="adm-kpis adm-kpis-5">
+            <div class="adm-kpi"><div class="adm-kpi-l">Total Clientes</div><div class="adm-kpi-v" id="adm-u-tot">0</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Pro de Paga</div><div class="adm-kpi-v b" id="adm-u-paga">0</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Cortesías</div><div class="adm-kpi-v a" id="adm-u-cort">0</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Por Vencer (7d)</div><div class="adm-kpi-v r" id="adm-u-vence">0</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Plan Free</div><div class="adm-kpi-v" style="color:var(--text2)" id="adm-u-free">0</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-hdr" style="flex-wrap:wrap;gap:10px">
+              <span>Directorio de Clientes</span>
+              <input class="fi" id="adm-usr-search" placeholder="Buscar por nombre, correo o teléfono..." oninput="admRenderUsuarios()" style="max-width:270px;padding:6px 10px;font-size:12px">
+            </div>
+
+            <!-- Super filtros -->
+            <div class="adm-filter-chips" id="adm-usr-chips">
+              <button type="button" class="adm-chip on" data-uf="todos" onclick="admSetUserFilter('todos')">Todos</button>
+              <button type="button" class="adm-chip" data-uf="pro_paga" onclick="admSetUserFilter('pro_paga')">Pro (de paga)</button>
+              <button type="button" class="adm-chip" data-uf="cortesia" onclick="admSetUserFilter('cortesia')">Cortesías</button>
+              <button type="button" class="adm-chip" data-uf="vitalicio" onclick="admSetUserFilter('vitalicio')">Vitalicio</button>
+              <button type="button" class="adm-chip" data-uf="vence_hoy" onclick="admSetUserFilter('vence_hoy')">Vencen hoy</button>
+              <button type="button" class="adm-chip" data-uf="vence_semana" onclick="admSetUserFilter('vence_semana')">Vencen esta semana</button>
+              <button type="button" class="adm-chip" data-uf="renovados" onclick="admSetUserFilter('renovados')">Recién renovados</button>
+              <button type="button" class="adm-chip" data-uf="free" onclick="admSetUserFilter('free')">Free</button>
+              <button type="button" class="adm-chip" data-uf="suspendido" onclick="admSetUserFilter('suspendido')">Suspendidos</button>
+            </div>
+
+            <div class="adm-table-wrap">
+              <table class="adm-table">
+                <thead>
+                  <tr>
+                    <th>Usuario</th>
+                    <th>Plan</th>
+                    <th>Vencimiento</th>
+                    <th>Registro</th>
+                    <th>Actividad</th>
+                    <th style="text-align:right">Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-clientes-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══ TAB 4: EQUIPO / ADMINS (2 CONTENEDORES: SUPERADMIN INTOCABLE + ADMINS) ══ -->
+        <div class="adm-pane" id="apane-equipo" style="display:none">
+          <div class="adm-equipo-grid">
+            <!-- Contenedor izquierdo: Propietario / Superadmin -->
+            <div class="card adm-superadmin-card">
+              <div class="card-hdr">
+                <span style="color:#FBBF24">Propietario del Sistema</span>
+                <span class="plan-pill pill-vitalicio">♛ INTOCABLE</span>
+              </div>
+              <div id="adm-superadmin-box"></div>
+            </div>
+
+            <!-- Contenedor derecho: Administradores -->
+            <div class="card">
+              <div class="card-hdr" style="flex-wrap:wrap;gap:8px">
+                <span>Administradores</span>
+                <button type="button" id="adm-btn-add-admin" class="btn btn-p btn-sm" style="display:none" onclick="admAbrirModalNuevoAdmin()">+ Agregar Admin</button>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+                <div class="adm-filter-chips" style="margin-bottom:0;flex:1" id="adm-eq-chips">
+                  <button type="button" class="adm-chip on" data-ef="todos" onclick="admSetEqFilter('todos')">Todos</button>
+                  <button type="button" class="adm-chip" data-ef="activos" onclick="admSetEqFilter('activos')">Activos</button>
+                  <button type="button" class="adm-chip" data-ef="suspendidos" onclick="admSetEqFilter('suspendidos')">Suspendidos</button>
+                </div>
+                <input class="fi" id="adm-eq-search" placeholder="Buscar admin..." oninput="admRenderEquipo()" style="max-width:190px;padding:5px 10px;font-size:12px">
+              </div>
+              <div id="adm-equipo-list"></div>
+            </div>
+          </div>
+
+          <!-- Contenedor aparte: Ex-colaboradores / Baja Permanente -->
+          <div class="card" style="margin-top:14px;border-color:rgba(248,113,113,.3)">
+            <div class="card-hdr" style="flex-wrap:wrap;gap:8px">
+              <span style="color:var(--red)">Ex-colaboradores · Baja Permanente</span>
+              <span id="adm-ex-count" class="badge r">0</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--text3);margin-bottom:10px">
+              Lista aislada de ex-colaboradores bloqueados de forma definitiva (renuncia, incumplimiento, etc.). No aparecen en clientes ni en equipo activo.
+            </div>
+            <div id="adm-excolab-list"></div>
+          </div>
+        </div>
+
+        <!-- ══ TAB 5: PRECIOS Y PROMOCIONES ══ -->
+        <div class="adm-pane" id="apane-precios" style="display:none">
+          <div class="card">
+            <div class="card-hdr">
+              <span>Precios Oficiales de Woltrol Pro (MXN)</span>
+              <button type="button" class="btn btn-g btn-sm" id="adm-btn-edit-precios" onclick="admToggleEditPrecios(true)">Editar precios</button>
+            </div>
+
+            <div id="adm-precios-view" class="adm-price-cards">
+              <div class="adm-price-box">
+                <div class="adm-price-lbl">Plan Mensual</div>
+                <div class="adm-price-val" id="adm-pv-mes">$49.00</div>
+                <div class="adm-price-sub">Cobro recurrente cada mes</div>
+              </div>
+              <div class="adm-price-box" style="border-color:rgba(52,211,153,.35)">
+                <div class="adm-price-lbl">Plan Anual</div>
+                <div class="adm-price-val" style="color:var(--green)" id="adm-pv-anio">$449.00</div>
+                <div class="adm-price-sub" id="adm-pv-ahorro">Ahorro anual: —</div>
+              </div>
+            </div>
+
+            <div id="adm-precios-edit" style="display:none">
+              <div class="frow">
+                <div class="fg"><div class="fl">Precio Mensual ($ MXN)</div><input class="fi" type="number" id="adm-p-mes" step="0.01" oninput="admCalcAhorroAnual()"></div>
+                <div class="fg"><div class="fl">Precio Anual ($ MXN)</div><input class="fi" type="number" id="adm-p-anio" step="0.01" oninput="admCalcAhorroAnual()"></div>
+              </div>
+              <div class="ibox" id="adm-p-ahorro-lbl">Ahorro anual: —</div>
+              <div style="display:flex;gap:8px;justify-content:flex-end">
+                <button type="button" class="btn btn-g btn-sm" onclick="admToggleEditPrecios(false)">Cancelar</button>
+                <button type="button" class="btn btn-p btn-sm" onclick="admGuardarPrecios()">Guardar precios</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hdr">
+              <span>Promociones y Ofertas Directas</span>
+              <button type="button" class="btn btn-p btn-sm" onclick="admAbrirModalPromo()">+ Nueva promoción</button>
+            </div>
+            <div id="adm-promos-list"></div>
+          </div>
+
+          <!-- Configuración Programa de Referidos -->
+          <div class="card">
+            <div class="card-hdr">
+              <span>Programa de Referidos (Link de invitación)</span>
+              <div class="tog" id="adm-ref-activo" onclick="this.classList.toggle('on')"><div class="tog-dot"></div></div>
+            </div>
+            <div class="frow">
+              <div class="fg"><div class="fl">Días gratis para quien invita</div><input class="fi" type="number" id="adm-ref-invitador" min="0" value="15"></div>
+              <div class="fg"><div class="fl">Días gratis para el invitado</div><input class="fi" type="number" id="adm-ref-invitado" min="0" value="7"></div>
+            </div>
+            <label class="cfg-check" style="margin-bottom:10px">
+              <input type="checkbox" id="adm-ref-req-pago" checked>
+              Entregar recompensa solo cuando el invitado se suscriba a Pro
+            </label>
+            <button type="button" class="btn btn-p btn-sm" onclick="admGuardarReferidos()">Guardar configuración de referidos</button>
+          </div>
+        </div>
+
+        <!-- ══ TAB 6: BANDEJA DE SOPORTE ══ -->
+        <div class="adm-pane" id="apane-soporte" style="display:none">
+          <div class="card">
+            <div class="card-hdr">
+              <span>Bandeja de Soporte</span>
+              <select class="fi" id="adm-sup-filtro" onchange="admRenderSoporte()" style="max-width:190px;padding:5px 10px;font-size:12px">
+                <option value="todos">Todos los tickets</option>
+                <option value="abierto">Solo abiertos</option>
+                <option value="PRO">Solo usuarios PRO</option>
+                <option value="FREE">Solo usuarios FREE</option>
+                <option value="resuelto">Resueltos</option>
+              </select>
+            </div>
+            <div id="adm-soporte-list"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- BARRA INFERIOR MÓVIL ADMIN -->
+    <nav class="adm-bottom-nav" aria-label="Navegación admin móvil">
+      <button type="button" class="mbn-item adm-ntab on" data-atab="resumen" onclick="switchAdminTab('resumen')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        <span>Inicio</span>
+      </button>
+      <button type="button" class="mbn-item adm-ntab" data-atab="finanzas" onclick="switchAdminTab('finanzas')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        <span>Gastos</span>
+      </button>
+      <button type="button" class="mbn-item adm-ntab" data-atab="usuarios" onclick="switchAdminTab('usuarios')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+        <span>Usuarios</span>
+      </button>
+      <button type="button" class="mbn-item adm-ntab" data-atab="precios" onclick="switchAdminTab('precios')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+        <span>Promos</span>
+      </button>
+      <button type="button" class="mbn-item adm-ntab" data-atab="soporte" onclick="switchAdminTab('soporte')">
+        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Soporte</span>
+      </button>
+    </nav>
+  </div>
+</div>
+
+<!-- MODAL 1: CREAR NUEVA PROMOCIÓN DIRECTA (3 BLOQUES CLAROS) -->
+<div class="overlay" id="m-adm-promo">
+  <div class="modal" style="max-width:560px">
+    <div class="m-handle"></div>
+    <div class="m-title">Nueva Promoción Directa</div>
+
+    <div class="frow"><div class="fg"><div class="fl">Nombre de la oferta</div><input class="fi" id="adm-pr-titulo" placeholder="Ej. 3 meses por $10 / Semana Gratis / Bienvenida" oninput="admUpdatePromoPreview()"></div></div>
+
+    <!-- BLOQUE 1: QUÉ BENEFICIO RECIBE -->
+    <div class="adm-modal-sec">
+      <div class="adm-modal-sec-t">1. ¿Qué beneficio recibe el usuario?</div>
+      <input type="hidden" id="adm-pr-tipo" value="porcentaje">
+      <div class="adm-promo-types" id="adm-pr-tipo-seg">
+        <button type="button" class="adm-ptype on" data-val="porcentaje" onclick="admSetPromoTipo('porcentaje')">% Descuento</button>
+        <button type="button" class="adm-ptype" data-val="fijo_meses" onclick="admSetPromoTipo('fijo_meses')">Precio mensual $</button>
+        <button type="button" class="adm-ptype" data-val="paquete_unico" onclick="admSetPromoTipo('paquete_unico')">Paquete único $</button>
+        <button type="button" class="adm-ptype" data-val="compra_x_lleva_y" onclick="admSetPromoTipo('compra_x_lleva_y')">Compra X lleva Y</button>
+        <button type="button" class="adm-ptype" data-val="meses_gratis" onclick="admSetPromoTipo('meses_gratis')">Tiempo gratis</button>
+      </div>
+
+      <div class="frow" style="margin-top:10px">
+        <div class="fg">
+          <div class="fl" id="adm-pr-val-lbl">Porcentaje de descuento (%)</div>
+          <input class="fi" type="number" id="adm-pr-valor" placeholder="Ej. 50" step="0.01" oninput="admUpdatePromoPreview()">
+        </div>
+        <div class="fg" id="adm-pr-dur-wrap">
+          <div class="fl" id="adm-pr-dur-lbl">¿Durante cuántos meses?</div>
+          <input class="fi" type="number" id="adm-pr-dur" value="1" min="1" oninput="admUpdatePromoPreview()">
+        </div>
+        <div class="fg" id="adm-pr-unit-wrap" style="display:none">
+          <div class="fl">Unidad de tiempo</div>
+          <select class="fi" id="adm-pr-unit" onchange="admUpdatePromoPreview()">
+            <option value="dias">Días</option>
+            <option value="meses" selected>Meses</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="frow" id="adm-pr-cond-wrap" style="display:none">
+        <div class="fg">
+          <div class="fl">¿Cómo se activa el tiempo gratis?</div>
+          <select class="fi" id="adm-pr-cond" onchange="admUpdatePromoPreview()">
+            <option value="regalo_directo">Regalo directo (sin tarjeta — se activa al aceptar)</option>
+            <option value="al_suscribirse">Al suscribirse (con tarjeta — primer periodo gratis)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- BLOQUE 2: VIGENCIA DEL ANUNCIO -->
+    <div class="adm-modal-sec">
+      <div class="adm-modal-sec-t">2. Fecha límite para reclamarla (caducidad del anuncio)</div>
+      <div class="chip-row" style="margin-bottom:8px">
+        <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('hoy')">Solo hoy</button>
+        <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('7d')">7 días</button>
+        <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('30d')">1 mes</button>
+        <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('3m')">3 meses</button>
+        <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('none')">Sin fecha límite</button>
+      </div>
+      <input class="fi" type="date" id="adm-pr-vig" onchange="admUpdatePromoPreview()">
+    </div>
+
+    <!-- BLOQUE 3: AUDIENCIA Y BANNER -->
+    <div class="adm-modal-sec">
+      <div class="adm-modal-sec-t">3. ¿Quién recibe esta oferta? (Admins excluidos)</div>
+      <select class="fi" id="adm-pr-audiencia" onchange="admOnAudienciaChange()" style="margin-bottom:8px">
+        <option value="todos_free">Solo usuarios FREE</option>
+        <option value="todos_pro">Solo usuarios PRO</option>
+        <option value="todos_clientes">Todos los clientes (FREE + PRO)</option>
+        <option value="especificos">Usuarios específicos (elegir de la lista)</option>
+      </select>
+
+      <div id="adm-pr-users-wrap" style="display:none;background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:10px;margin-bottom:8px">
+        <input class="fi" id="adm-pr-user-filter" placeholder="Filtrar usuarios..." oninput="admRenderPromoUserPicker()" style="padding:6px 10px;font-size:12px;margin-bottom:8px">
+        <div id="adm-pr-users-picker" style="max-height:130px;overflow-y:auto;display:flex;flex-direction:column;gap:4px"></div>
+      </div>
+
+      <label class="cfg-check" style="margin-bottom:6px">
+        <input type="checkbox" id="adm-pr-banner" checked onchange="id('adm-pr-btxt-wrap').style.display=this.checked?'block':'none'">
+        Mostrar aviso/banner dentro de la app
+      </label>
+      <div id="adm-pr-btxt-wrap">
+        <input class="fi" id="adm-pr-btxt" placeholder="Texto del banner (opcional, si se deja vacío se genera automático)">
+      </div>
+    </div>
+
+    <!-- RESUMEN EN VIVO EN ESPAÑOL CLARO -->
+    <div class="ibox" id="adm-pr-preview" style="display:none;margin-bottom:10px;line-height:1.45"></div>
+
+    <div class="m-footer">
+      <button type="button" class="btn btn-g" style="flex:1" onclick="closeModal('m-adm-promo')">Cancelar</button>
+      <button type="button" class="btn btn-p" style="flex:2;justify-content:center" onclick="admCrearPromocion()">Publicar oferta</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 2: GESTIONAR CLIENTE (PLAN, CORTESÍA, VITALICIO, RESET, SUSPENDER) -->
+<div class="overlay" id="m-adm-user">
+  <div class="modal" style="max-width:480px">
+    <div class="m-handle"></div>
+    <div class="m-title" id="adm-mu-name">Gestionar cliente</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px" id="adm-mu-sub"></div>
+
+    <div class="adm-modal-sec">
+      <div class="adm-modal-sec-t">Otorgar Cortesía (Insignia Dorada)</div>
+      <div style="display:flex;gap:8px">
+        <select class="fi" id="adm-mu-cort-dur" style="flex:1">
+          <option value="7d">7 días gratis</option>
+          <option value="15d">15 días gratis</option>
+          <option value="1m" selected>1 mes de cortesía</option>
+          <option value="2m">2 meses de cortesía</option>
+          <option value="3m">3 meses de cortesía</option>
+          <option value="6m">6 meses de cortesía</option>
+          <option value="1y">1 año de cortesía</option>
+        </select>
+        <button type="button" class="btn btn-p btn-sm" onclick="admAplicarCortesia()">Aplicar</button>
+      </div>
+    </div>
+
+    <div class="adm-modal-sec">
+      <div class="adm-modal-sec-t">Cambiar Plan Directo</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-g btn-sm" style="flex:1;justify-content:center" onclick="admAplicarPlanModal('free')">Pasar a FREE</button>
+        <button type="button" class="btn btn-success btn-sm" style="flex:1;justify-content:center" onclick="admAplicarPlanModal('pro_paga')">PRO Paga (30d)</button>
+        <button type="button" class="btn btn-p btn-sm" style="flex:1;justify-content:center" onclick="admAplicarPlanModal('vitalicio')">Pro Vitalicio</button>
+      </div>
+    </div>
+
+    <div class="adm-modal-sec" style="margin-bottom:0">
+      <div class="adm-modal-sec-t">Seguridad y Estado</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-g btn-sm" style="flex:1;justify-content:center" onclick="admResetPassModal()">Enviar Reset Password</button>
+        <button type="button" class="btn btn-danger btn-sm" style="flex:1;justify-content:center" id="adm-mu-btn-susp" onclick="admToggleActivoModal()">Suspender cuenta</button>
+      </div>
+    </div>
+
+    <div class="m-footer">
+      <button type="button" class="btn btn-g" style="flex:1;justify-content:center" onclick="closeModal('m-adm-user')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 3: AGREGAR NUEVO ADMIN -->
+<div class="overlay" id="m-adm-add-admin">
+  <div class="modal" style="max-width:440px">
+    <div class="m-handle"></div>
+    <div class="m-title">Agregar Administrador</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.45">
+      El usuario ya debe tener cuenta en Woltrol. Recibirá permisos de administrador y acceso <strong>Pro Vitalicio</strong> (no podrá modificar al Superadmin).
+    </div>
+    <div class="frow"><div class="fg"><div class="fl">Correo electrónico del usuario</div><input class="fi" type="email" id="adm-promote-email" placeholder="colaborador@correo.com"></div></div>
+    <div class="m-footer">
+      <button type="button" class="btn btn-g" style="flex:1" onclick="closeModal('m-adm-add-admin')">Cancelar</button>
+      <button type="button" class="btn btn-p" style="flex:2;justify-content:center" onclick="admPromoverAdmin()">Promover a Admin</button>
+    </div>
+  </div>
+</div>
+<!-- MODAL 4: BAJA DEFINITIVA DE COLABORADOR -->
+<div class="overlay" id="m-adm-baja">
+  <div class="modal" style="max-width:440px">
+    <div class="m-handle"></div>
+    <div class="m-title" style="color:var(--red)">Baja Definitiva de Colaborador</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.45" id="adm-baja-sub"></div>
+    <div class="frow"><div class="fg">
+      <div class="fl">Motivo de baja</div>
+      <select class="fi" id="adm-baja-motivo-sel" onchange="if(this.value==='Otro') id('adm-baja-motivo-txt').style.display='block'; else id('adm-baja-motivo-txt').style.display='none';">
+        <option value="Renuncia voluntaria">Renuncia voluntaria</option>
+        <option value="Incumplimiento / Baja disciplinaria">Incumplimiento / Baja disciplinaria</option>
+        <option value="Fin de colaboración">Fin de colaboración</option>
+        <option value="Otro">Otro motivo...</option>
+      </select>
+    </div></div>
+    <div class="frow" id="adm-baja-motivo-txt" style="display:none">
+      <div class="fg"><input class="fi" id="adm-baja-motivo-custom" placeholder="Especifica el motivo..."></div>
+    </div>
+    <div class="m-footer">
+      <button type="button" class="btn btn-g" style="flex:1" onclick="closeModal('m-adm-baja')">Cancelar</button>
+      <button type="button" class="btn btn-danger" style="flex:2;justify-content:center" onclick="admConfirmarBajaDefinitiva()">Confirmar baja definitiva</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══ MODALES ══ -->
+
+<!-- Notificaciones / Próximos pagos -->
+<div class="overlay" id="m-notif">
+  <div class="modal" style="max-height:85vh;overflow-y:auto">
+    <div class="m-handle"></div>
+    <div class="m-title">📅 Próximos pagos</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px">Aparecen 5 días antes de la fecha límite. Marca como pagado para que desaparezca.</div>
+    <div id="notif-list"></div>
+    <div class="m-footer">
+      <button class="btn btn-g" style="flex:1" onclick="closeModal('m-notif')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Agregar dólares -->
+<div class="overlay" id="m-divisa-add">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title">💵 Agregar dólares</div>
+    <div class="frow"><div class="fg"><div class="fl">Concepto</div>
+      <input type="text" class="fi" id="div-add-concepto" placeholder="Ej: Propinas viernes">
+    </div></div>
+    <div class="frow">
+      <div class="fg"><div class="fl">Monto USD</div>
+        <input type="number" class="fi" id="div-add-monto" placeholder="0.00" step="0.01" min="0">
+      </div>
+      <div class="fg"><div class="fl">Fecha</div>
+        <input type="date" class="fi" id="div-add-fecha">
+      </div>
+    </div>
+    <div class="m-footer">
+      <button class="btn btn-g" style="flex:1" onclick="closeModal('m-divisa-add')">Cancelar</button>
+      <button class="btn btn-p" style="flex:1" onclick="guardarDivisaIngreso()">Agregar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cambiar dólares a MXN -->
+<div class="overlay" id="m-divisa-cambio">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title">💱 Cambiar dólares a pesos</div>
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px">
+      <div style="font-size:12px;color:var(--text2)">Tienes acumulado:</div>
+      <div id="cb-acum" style="font-size:18px;font-weight:800;color:var(--green);font-family:var(--mono)">USD $0.00</div>
+    </div>
+    <div class="frow"><div class="fg"><div class="fl">¿Cuántos USD vas a cambiar?</div>
+      <input type="number" class="fi" id="cb-usd" placeholder="0.00" step="0.01" min="0" oninput="actualizarPreviewCambio()">
+    </div></div>
+    <div id="cb-preview" style="background:rgba(79,142,247,.08);border-left:3px solid var(--blue);padding:8px 12px;margin-bottom:12px;font-size:12px;display:none">
+      <div>Tipo de cambio hoy: <strong id="cb-tc-mercado">—</strong></div>
+      <div>Aproximado: <strong id="cb-aprox" style="color:var(--blue)">—</strong></div>
+    </div>
+    <div class="frow"><div class="fg"><div class="fl">¿Cuántos pesos recibiste? (editable si te dieron menos)</div>
+      <input type="number" class="fi" id="cb-mxn" placeholder="0.00" step="0.01" min="0" oninput="actualizarPreviewCambio()">
+    </div></div>
+    <div id="cb-tc-real-box" style="display:none;background:rgba(52,211,153,.08);border-left:3px solid var(--green);padding:8px 12px;margin-bottom:12px;font-size:12px"></div>
+    <div class="frow"><div class="fg"><div class="fl">Fecha del cambio</div>
+      <input type="date" class="fi" id="cb-fecha">
+    </div></div>
+    <div class="m-footer">
+      <button class="btn btn-g" style="flex:1" onclick="closeModal('m-divisa-cambio')">Cancelar</button>
+      <button class="btn btn-p" style="flex:1" onclick="guardarDivisaCambio()">Confirmar cambio</button>
+    </div>
+  </div>
+</div>
+
+<!-- Onboarding / Bienvenida primera vez -->
+<div class="overlay" id="m-onboard">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title" id="onb-title">¡Hola!</div>
+
+    <!-- Paso 0: Sexo -->
+    <div id="onb-step-0">
+      <div style="font-size:15px;color:var(--text);margin-bottom:14px;line-height:1.5">
+        ¡Hola! Antes de empezar, cuéntanos un poco sobre ti.
+      </div>
+      <div class="fl" style="margin-bottom:6px">¿Cuál es tu sexo?</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
+        <button class="btn onb-sexo" data-sexo="M" onclick="onbSexo('M')">Masculino</button>
+        <button class="btn onb-sexo" data-sexo="F" onclick="onbSexo('F')">Femenino</button>
+        <button class="btn onb-sexo" data-sexo="X" onclick="onbSexo('X')">Prefiero no decirlo</button>
+      </div>
+      <div class="m-footer">
+        <button class="btn btn-p" style="flex:1" onclick="onbNext(1)">Siguiente →</button>
+      </div>
+    </div>
+
+    <!-- Paso 1: Bienvenida -->
+    <div id="onb-step-1" style="display:none">
+      <div style="font-size:15px;color:var(--text);margin-bottom:10px;line-height:1.5">
+        <span id="onb-hola">¡Bienvenid@</span> a tu nueva app para el control financiero personal! 🎉
+      </div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.5">
+        A continuación vamos a configurar tus primeros ajustes.
+      </div>
+      <div class="m-footer">
+        <button class="btn btn-g" style="flex:1" onclick="onbNext(0)">← Atrás</button>
+        <button class="btn btn-p" style="flex:2" onclick="onbNext(2)">Empezar →</button>
+      </div>
+    </div>
+
+    <!-- Paso 2: Aspecto -->
+    <div id="onb-step-2" style="display:none">
+      <div style="font-size:14px;color:var(--text2);margin-bottom:10px">Paso 1 de 4</div>
+      <div class="fl" style="margin-bottom:6px">Aspecto de la app</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+        <button class="btn onb-theme" data-theme="clasico" onclick="onbTheme('clasico')">📘 Clásico</button>
+        <button class="btn onb-theme" data-theme="oscuro" onclick="onbTheme('oscuro')">🌙 Oscuro</button>
+        <button class="btn onb-theme" data-theme="claro" onclick="onbTheme('claro')">☀️ Claro</button>
+        <button class="btn onb-theme" data-theme="retro" onclick="onbTheme('retro')">🕹️ Retro 8-Bit</button>
+      </div>
+      <div class="m-footer">
+        <button class="btn btn-g" style="flex:1" onclick="onbNext(1)">← Atrás</button>
+        <button class="btn btn-p" style="flex:2" onclick="onbNext(3)">Siguiente →</button>
+      </div>
+    </div>
+
+    <!-- Paso 3: Modo de sueldo -->
+    <div id="onb-step-3" style="display:none">
+      <div style="font-size:14px;color:var(--text2);margin-bottom:10px">Paso 2 de 4</div>
+      <div class="fl" style="margin-bottom:6px">¿Cómo cobras tu sueldo?</div>
+      <div style="display:flex;gap:8px;margin-bottom:16px">
+        <button class="btn onb-modo" data-modo="QUINCENAL" onclick="onbModo('QUINCENAL')" style="flex:1">Quincenal</button>
+        <button class="btn onb-modo" data-modo="SEMANAL" onclick="onbModo('SEMANAL')" style="flex:1">Semanal</button>
+      </div>
+      <div id="onb-modo-extra" style="display:none">
+        <div class="frow" id="onb-dia-row" style="display:none">
+          <div class="fg"><div class="fl">Día de cobro (semanal)</div>
+            <select class="fi" id="onb-dia">
+              <option>Lunes</option><option>Martes</option><option selected>Miércoles</option><option>Jueves</option><option>Viernes</option><option>Sábado</option><option>Domingo</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="m-footer">
+        <button class="btn btn-g" style="flex:1" onclick="onbNext(2)">← Atrás</button>
+        <button class="btn btn-p" style="flex:2" onclick="onbNext(4)">Siguiente →</button>
+      </div>
+    </div>
+
+    <!-- Paso 4: Sueldo -->
+    <div id="onb-step-4" style="display:none">
+      <div style="font-size:14px;color:var(--text2);margin-bottom:10px">Paso 3 de 4</div>
+      <div class="frow"><div class="fg"><div class="fl">Tu sueldo $</div><input class="fi" type="number" id="onb-sueldo" inputmode="decimal" placeholder="0.00"></div></div>
+      <div style="display:flex;align-items:center;gap:8px;margin:10px 0">
+        <input type="checkbox" id="onb-fijo" style="width:18px;height:18px">
+        <label for="onb-fijo" style="font-size:13px;color:var(--text)">Mi sueldo es fijo</label>
+      </div>
+      <div class="ibox" style="font-size:12px;line-height:1.5">
+        Si tu sueldo es fijo, actívalo y se aplicará automáticamente a cada periodo. Si no, no te preocupes: este monto sólo se usará para tu primer periodo actual <strong id="onb-periodo-lbl"></strong>.
+      </div>
+      <div class="m-footer">
+        <button class="btn btn-g" style="flex:1" onclick="onbNext(3)">← Atrás</button>
+        <button class="btn btn-p" style="flex:2" onclick="onbNext(5)">Siguiente →</button>
+      </div>
+    </div>
+
+    <!-- Paso 5: Secciones visibles -->
+    <div id="onb-step-5" style="display:none">
+      <div style="font-size:14px;color:var(--text2);margin-bottom:10px">Paso 4 de 4</div>
+      <div class="fl" style="margin-bottom:6px">Marca las secciones que usarás</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:10px">Podrás activarlas/desactivarlas después en Configuración.</div>
+
+      <div style="font-size:13px;color:var(--teal);font-weight:700;margin:10px 0 6px">Percepciones</div>
+      <label class="onb-sec"><input type="checkbox" class="onb-sec-chk" data-sec="extras" checked> Extras <span class="onb-sec-desc">(ingresos adicionales)</span></label>
+
+      <div style="font-size:13px;color:var(--amber);font-weight:700;margin:14px 0 6px">Deducciones</div>
+      <label class="onb-sec"><input type="checkbox" class="onb-sec-chk" data-sec="servicios" checked> Servicios</label>
+      <label class="onb-sec"><input type="checkbox" class="onb-sec-chk" data-sec="tdc" checked> TDC (tarjetas de crédito)</label>
+      <label class="onb-sec"><input type="checkbox" class="onb-sec-chk" data-sec="msi" checked> MSI (meses sin intereses)</label>
+      <label class="onb-sec"><input type="checkbox" class="onb-sec-chk" data-sec="deudas" checked> Deudas y Tandas</label>
+      <label class="onb-sec"><input type="checkbox" class="onb-sec-chk" data-sec="otros" checked> Otros gastos</label>
+      <label class="onb-sec"><input type="checkbox" class="onb-sec-chk" data-sec="divisas"> Divisas (USD) <span class="onb-sec-desc">(propinas, regalos en dólares)</span></label>
+      <label class="onb-sec"><input type="checkbox" class="onb-sec-chk" data-sec="ahorro" checked> Ahorro</label>
+
+      <div class="m-footer">
+        <button class="btn btn-g" style="flex:1" onclick="onbNext(4)">← Atrás</button>
+        <button class="btn btn-p" style="flex:2" onclick="onbFinish()">Empezar a usar la app ✓</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Config -->
+<div class="overlay" id="m-cfg">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title">Configuración</div>
+
+    <!-- Section: Fecha y hora -->
+    <div class="cfg-section">
+      <div class="cfg-section-hdr" onclick="toggleCfgSection(this.parentElement)"><span>Fecha y hora</span><span class="cfg-arrow">›</span></div>
+      <div class="cfg-section-body" style="display:none">
+        <div class="frow"><div class="fg"><div class="fl">Zona horaria</div>
+          <select class="fi" id="cfg-tz">
+            <option value="auto">Automática (del sistema)</option>
+            <option value="America/Mexico_City">Ciudad de México (CST/CDT)</option>
+            <option value="America/Cancun">Cancún (EST)</option>
+            <option value="America/Tijuana">Tijuana (PST/PDT)</option>
+            <option value="America/Monterrey">Monterrey (CST/CDT)</option>
+            <option value="America/Chihuahua">Chihuahua (CST/CDT)</option>
+            <option value="America/Hermosillo">Hermosillo (MST)</option>
+          </select>
+        </div></div>
+      </div>
+    </div>
+
+    <!-- Section: Modo de pago -->
+    <div class="cfg-section">
+      <div class="cfg-section-hdr" onclick="toggleCfgSection(this.parentElement)"><span>Modo de pago</span><span class="cfg-arrow">›</span></div>
+      <div class="cfg-section-body" style="display:none">
+        <div class="frow"><div class="fg"><div class="fl">Frecuencia de cobro</div>
+          <select class="fi" id="cfg-modo" onchange="onModoChange()">
+            <option value="QUINCENAL">Quincenal (días 15 y 30/31)</option>
+            <option value="SEMANAL">Semanal (día fijo)</option>
+          </select>
+        </div></div>
+        <div id="cfg-dia-wrap" style="display:none" class="frow"><div class="fg"><div class="fl">Día de cobro semanal</div>
+          <select class="fi" id="cfg-dia">
+            <option>Lunes</option><option>Martes</option><option>Miércoles</option>
+            <option>Jueves</option><option selected>Viernes</option><option>Sábado</option><option>Domingo</option>
+          </select>
+        </div></div>
+      </div>
+    </div>
+
+    <!-- Section: Apariencia -->
+    <div class="cfg-section">
+      <div class="cfg-section-hdr" onclick="toggleCfgSection(this.parentElement)"><span>Apariencia</span><span class="cfg-arrow">›</span></div>
+      <div class="cfg-section-body" style="display:none">
+        <div class="frow"><div class="fg"><div class="fl">Tema</div>
+          <select class="fi" id="cfg-tema">
+            <option value="clasico">Clásico</option>
+            <option value="oscuro">Oscuro profundo</option>
+            <option value="claro">Claro</option>
+            <option value="retro">Retro 8-Bit</option>
+          </select>
+        </div></div>
+        <div class="frow"><div class="fg"><div class="fl">Tamaño de texto</div>
+          <div style="display:flex;gap:6px;margin-top:6px" id="font-size-bar">
+            <button class="font-sz-btn" data-sz="0" onclick="setFontSize(0)" title="Normal" style="font-size:11px">100%</button>
+            <button class="font-sz-btn" data-sz="1" onclick="setFontSize(1)" title="+25%" style="font-size:12px">125%</button>
+            <button class="font-sz-btn" data-sz="2" onclick="setFontSize(2)" title="+50%" style="font-size:13px">150%</button>
+            <button class="font-sz-btn" data-sz="3" onclick="setFontSize(3)" title="+100%" style="font-size:14px">200%</button>
+            <button class="font-sz-btn" data-sz="4" onclick="setFontSize(4)" title="+150%" style="font-size:15px">250%</button>
+          </div>
+        </div></div>
+      </div>
+    </div>
+
+    <!-- Section: Secciones visibles -->
+    <div class="cfg-section">
+      <div class="cfg-section-hdr" onclick="toggleCfgSection(this.parentElement)"><span>Secciones visibles</span><span class="cfg-arrow">›</span></div>
+      <div class="cfg-section-body" style="display:none">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px" id="cfg-secciones">
+          <label class="cfg-check"><input type="checkbox" id="sec-servicios" checked> Servicios</label>
+          <label class="cfg-check"><input type="checkbox" id="sec-extras" checked> Extras</label>
+          <label class="cfg-check"><input type="checkbox" id="sec-tdc" checked> TDC</label>
+          <label class="cfg-check"><input type="checkbox" id="sec-msi" checked> MSI</label>
+          <label class="cfg-check"><input type="checkbox" id="sec-deudas" checked> Deudas</label>
+          <label class="cfg-check"><input type="checkbox" id="sec-otros" checked> Otros</label>
+          <label class="cfg-check"><input type="checkbox" id="sec-divisas"> Divisas (USD)</label>
+          <label class="cfg-check"><input type="checkbox" id="sec-ahorro" checked> Ahorro</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section: Historial y respaldo -->
+    <div class="cfg-section">
+      <div class="cfg-section-hdr" onclick="toggleCfgSection(this.parentElement)"><span>Historial y respaldo</span><span class="cfg-arrow">›</span></div>
+      <div class="cfg-section-body" style="display:none">
+        <div style="font-size:11px;color:var(--text2);margin-bottom:10px;line-height:1.4">
+          Limpia periodos de prueba en $0 o reinicia tu historial desde hoy sin perder tus tarjetas, servicios, MSI ni deudas.
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button class="btn btn-g btn-sm" style="width:100%;justify-content:center" onclick="limpiarPeriodosEnCero()">Limpiar periodos pasados en $0</button>
+          <button class="btn btn-g btn-sm" style="width:100%;justify-content:center;color:var(--amber);border-color:rgba(251,191,36,.35)" onclick="reiniciarHistorialDesdeHoy()">Empezar historial desde HOY (conserva datos)</button>
+          <div style="display:flex;gap:6px;margin-top:4px">
+            <select class="fi" id="cfg-clean-sec" style="flex:1;padding:6px 10px;font-size:12px">
+              <option value="">Limpiar sección específica...</option>
+              <option value="servicios">Servicios</option>
+              <option value="movimientos">Compras TDC</option>
+              <option value="msis">MSI</option>
+              <option value="deudas">Deudas y Tandas</option>
+              <option value="extras">Extras</option>
+              <option value="otros">Otros gastos</option>
+              <option value="ahorro">Apartados de Ahorro</option>
+              <option value="historial">Historial de periodos</option>
+            </select>
+            <button class="btn btn-danger btn-sm" onclick="limpiarSeccionEspecifica()">Vaciar</button>
+          </div>
+          <button class="btn btn-danger btn-sm" style="width:100%;justify-content:center;margin-top:4px" onclick="reiniciarAppDeFabrica()">Reiniciar app de fábrica (desde 0 + tutorial)</button>
+          <button class="btn btn-g btn-sm" style="width:100%;justify-content:center;color:var(--teal);border-color:rgba(45,212,191,.3)" onclick="exportarRespaldoJSON()">Exportar respaldo completo (.json)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="m-footer">
+      <button class="btn btn-g" style="flex:1" onclick="closeModal('m-cfg')">Cancelar</button>
+      <button class="btn btn-p" style="flex:2" onclick="guardarConfig()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Servicio -->
+<div class="overlay" id="m-svc">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title">Nuevo servicio</div>
+    <div class="frow"><div class="fg"><div class="fl">Concepto</div><input class="fi" id="svc-c" placeholder="Ej: Internet, Luz, Pasajes"></div></div>
+    <div class="frow">
+      <div class="fg"><div class="fl">Monto del pago $</div><input class="fi" type="number" id="svc-m" placeholder="350" inputmode="decimal"></div>
+      <div class="fg"><div class="fl">Frecuencia</div>
+        <select class="fi" id="svc-n" onchange="onSvcFreqChange()">
+          <option value="semanal">Semanal</option>
+          <option value="quincenal">Quincenal</option>
+          <option value="1" selected>Mensual</option>
+          <option value="2">Bimestral</option>
+          <option value="3">Trimestral</option>
+          <option value="6">Semestral</option>
+          <option value="12">Anual</option>
+        </select>
+      </div>
+    </div>
+    <!-- Día de la semana (solo servicios SEMANAL) -->
+    <div class="frow" id="svc-diasem-wrap" style="display:none">
+      <div class="fg"><div class="fl">Día de pago (semana)</div>
+        <select class="fi" id="svc-diasem">
+          <option>Lunes</option><option>Martes</option><option>Miércoles</option>
+          <option>Jueves</option><option>Viernes</option><option>Sábado</option><option>Domingo</option>
+        </select>
+      </div>
+    </div>
+    <!-- Fecha próximo pago (bimestral+) -->
+    <div class="frow" id="svc-prox-wrap" style="display:none">
+      <div class="fg"><div class="fl">Fecha del próximo pago</div><input class="fi" type="date" id="svc-prox"></div>
+    </div>
+    <!-- Día del mes (mensual y quincenal) -->
+    <div class="frow" id="svc-dia-wrap"><div class="fg"><div class="fl">Día de pago (del mes)</div><input class="fi" type="number" id="svc-dia" placeholder="12" min="1" max="31" inputmode="decimal"></div></div>
+    <div class="m-footer">
+      <button class="btn btn-g" style="flex:1" onclick="closeModal('m-svc')">Cancelar</button>
+      <button class="btn btn-p" style="flex:2" onclick="guardarSvc()">Guardar servicio</button>
+    </div>
+  </div>
+</div>
+
+<!-- Extra -->
+<div class="overlay" id="m-ext">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title">Ingreso extra</div>
+    <div class="frow"><div class="fg"><div class="fl">Concepto</div><input class="fi" id="ext-c" placeholder="Ej: Freelance, Venta"></div></div>
+    <div class="frow">
+      <div class="fg"><div class="fl">Monto $</div><input class="fi" type="number" id="ext-m" placeholder="500" inputmode="decimal"></div>
+      <div class="fg"><div class="fl">Fecha</div><input class="fi" type="date" id="ext-f"></div>
+    </div>
+    <div class="frow"><div class="fg"><div class="fl">Descripción breve</div><input class="fi" id="ext-d" placeholder="De dónde viene"></div></div>
+    <div class="m-footer">
+      <button class="btn btn-g" style="flex:1" onclick="closeModal('m-ext')">Cancelar</button>
+      <button class="btn btn-p" style="flex:2" onclick="guardarExt()">Agregar percepción</button>
+    </div>
+  </div>
+</div>
+
+<!-- Movimiento TDC -->
+<div class="overlay" id="m-mov">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title" id="m-mov-title">🛒 Nueva compra TDC</div>
+    <div class="frow"><div class="fg"><div class="fl">Concepto</div><input class="fi" id="mov-c" placeholder="Ej: Súper, Gasolina, Amazon"></div></div>
+    <div class="frow">
+      <div class="fg"><div class="fl">Monto $</div><input class="fi" type="number" id="mov-m" placeholder="450.00" inputmode="decimal"></div>
+      <div class="fg"><div class="fl">Fecha de compra</div><input class="fi" type="date" id="mov-f" onchange="actualizarRangoMov()"></div>
+    </div>
+    <div class="frow"><div class="fg"><div class="fl">Tarjeta</div><select class="fi" id="mov-tar" onchange="actualizarRangoMov()"></select></div></div>
+    <div class="ibox" id="mov-rango-info" style="margin-bottom:10px;display:none;background:rgba(167,139,250,.1);border-left:3px solid var(--purple);font-size:11px"></div>
+    <div class="frow"><div class="fg">
+      <div class="fl">¿De quién es esta compra?</div>
+      <input type="hidden" id="mov-inc" value="SI">
+      <div class="seg-ctrl" id="mov-inc-seg">
+        <button type="button" class="seg-btn on" data-val="SI" onclick="setSeg('mov-inc','SI')">👤 Es mía</button>
+        <button type="button" class="seg-btn" data-val="NO" onclick="setSeg('mov-inc','NO')">👥 De tercero</button>
+      </div>
+    </div></div>
+    <div class="m-footer">
+      <button class="btn btn-g" style="flex:1" onclick="closeModal('m-mov')">Cancelar</button>
+      <button class="btn btn-p" style="flex:2" id="mov-btn-save" onclick="guardarMov()">Guardar compra</button>
+    </div>
+  </div>
+</div>
+
+<!-- MSI -->
+<div class="overlay" id="m-msi">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title" id="m-msi-title">💳 Nuevo MSI</div>
+    <div class="frow"><div class="fg"><div class="fl">Concepto</div><input class="fi" id="msi-c" placeholder="Ej: Laptop, TV, Celular"></div></div>
+    <div class="frow">
+      <div class="fg"><div class="fl">Pago mensual $</div><input class="fi" type="number" id="msi-m" inputmode="decimal" oninput="calcMsiPago()" placeholder="Ej: 500"></div>
+      <div class="fg"><div class="fl">Plazo (meses)</div><input class="fi" type="number" id="msi-pl" max="60" inputmode="decimal" oninput="calcMsiPago()" placeholder="Ej: 12"></div>
+    </div>
+    <div class="ibox" id="msi-pago-info" style="margin-bottom:10px">Ingresa pago mensual y plazo para ver el costo total.</div>
+    <div class="frow">
+      <div class="fg"><div class="fl">Tarjeta</div><select class="fi" id="msi-tar" onchange="actualizarPlazoCalculadoMsi()"></select></div>
+      <div class="fg"><div class="fl">Fecha de compra</div><input class="fi" type="date" id="msi-f" onchange="actualizarPlazoCalculadoMsi()"></div>
+    </div>
+    <div class="ibox" id="msi-plazo-info" style="margin-bottom:10px;display:none;background:rgba(167,139,250,.1);border-left:3px solid var(--purple)"></div>
+    <div class="frow"><div class="fg" style="flex-direction:row;align-items:center;gap:10px">
+      <label class="cfg-check" style="margin:0;width:100%">
+        <input type="checkbox" id="msi-ajuste-chk" onchange="toggleAjusteMsi()">
+        ⚙️ Ajustar plazo manual (si el banco muestra otro número)
+      </label>
+    </div></div>
+    <div id="msi-ajuste-wrap" style="display:none;background:rgba(251,191,36,.06);border-left:3px solid var(--amber);padding:10px 12px;margin-bottom:10px;border-radius:0 8px 8px 0">
+      <div class="frow"><div class="fg">
+        <div class="fl">Plazo actual real (según tu estado de cuenta)</div>
+        <input class="fi" type="number" id="msi-ajuste-plazo" min="1" placeholder="Ej: 4">
+      </div></div>
+    </div>
+    <div class="frow"><div class="fg">
+      <div class="fl">¿De quién es este MSI?</div>
+      <input type="hidden" id="msi-inc" value="SI">
+      <div class="seg-ctrl" id="msi-inc-seg">
+        <button type="button" class="seg-btn on" data-val="SI" onclick="setSeg('msi-inc','SI')">👤 Es mío</button>
+        <button type="button" class="seg-btn" data-val="NO" onclick="setSeg('msi-inc','NO')">👥 De tercero</button>
+      </div>
+    </div></div>
+    <div class="m-footer">
+      <button class="btn btn-g" style="flex:1" onclick="closeModal('m-msi')">Cancelar</button>
+      <button class="btn btn-p" style="flex:2" id="msi-btn-save" onclick="guardarMsi()">Guardar MSI</button>
+    </div>
+  </div>
+</div>
+
+<!-- Deuda / Tanda -->
+<div class="overlay" id="m-deu">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title" id="m-deu-title">Nueva deuda</div>
+
+    <!-- Selector tipo -->
+    <div class="frow">
+      <div class="fg"><div class="fl">Tipo</div>
+        <select class="fi" id="deu-tipo" onchange="setDeuTipo()">
+          <option value="normal">Deuda normal</option>
+          <option value="tanda">Tanda</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- ═══ CAMPOS DEUDA NORMAL ═══ -->
+    <div id="deu-campos-normal">
+      <div class="frow">
+        <div class="fg"><div class="fl">Frecuencia</div>
+          <select class="fi" id="deu-freq" onchange="setDeuFreq();checkDeuFecha()">
+            <option>MENSUAL</option><option>QUINCENAL</option><option>SEMANAL</option>
+          </select>
+        </div>
+      </div>
+      <div class="frow"><div class="fg"><div class="fl">Concepto</div><input class="fi" id="deu-c" placeholder="Ej: Préstamo personal"></div></div>
+      <div class="frow">
+        <div class="fg"><div class="fl">Monto total $</div><input class="fi" type="number" id="deu-m" inputmode="decimal" oninput="calcDeuInfo()"></div>
+        <div class="fg"><div class="fl">Plazo (pagos)</div><input class="fi" type="number" id="deu-pl" max="60" inputmode="decimal" oninput="calcDeuInfo()"></div>
+      </div>
+      <div class="frow">
+        <div class="fg"><div class="fl">Fecha adquisición</div><input class="fi" type="date" id="deu-adq"></div>
+        <div class="fg"><div class="fl">Fecha 1er pago</div><input class="fi" type="date" id="deu-ini" oninput="checkDeuFecha()"></div>
+      </div>
+      <div class="ibox" id="deu-fnote" style="display:none">—</div>
+      <!-- Día semana oculto (solo usado por MENSUAL si aplica, pero en SEMANAL se deduce de fecha ini) -->
+      <div class="frow" id="deu-dia-row" style="display:none">
+        <div class="fg"><div class="fl">Día semana</div>
+          <select class="fi" id="deu-dias"><option>Lunes</option><option>Martes</option><option>Miércoles</option><option>Jueves</option><option selected>Viernes</option><option>Sábado</option><option>Domingo</option></select>
+        </div>
+      </div>
+      <!-- Mantener id="deu-dia-s-w" por compatibilidad con setDeuFreq() viejo -->
+      <div id="deu-dia-s-w" style="display:none"></div>
+      <div class="frow"><div class="fg"><div class="fl">Pago con intereses $</div><input class="fi" type="number" id="deu-pg" inputmode="decimal" oninput="calcDeuInfo()"></div></div>
+      <div class="ibox" id="deu-info" style="display:none">—</div>
+    </div>
+
+    <!-- ═══ CAMPOS TANDA ═══ -->
+    <div id="deu-campos-tanda" style="display:none">
+      <div class="frow"><div class="fg"><div class="fl">Nombre de la tanda</div><input class="fi" id="tan-nombre" placeholder="Ej: Tanda del trabajo"></div></div>
+      <div class="frow">
+        <div class="fg"><div class="fl">Frecuencia</div>
+          <select class="fi" id="tan-freq">
+            <option value="SEMANAL">SEMANAL</option>
+          </select>
+        </div>
+        <div class="fg"><div class="fl">Monto de pago $</div><input class="fi" type="number" id="tan-pago" inputmode="decimal" oninput="calcTandaInfo()"></div>
+      </div>
+      <div class="frow">
+        <div class="fg"><div class="fl">Cantidad de números</div><input class="fi" type="number" id="tan-nums" inputmode="decimal" oninput="calcTandaInfo()"></div>
+        <div class="fg"><div class="fl">Número asignado</div><input class="fi" type="number" id="tan-asignado" inputmode="decimal" oninput="calcTandaInfo()"></div>
+      </div>
+      <div class="frow"><div class="fg"><div class="fl">Fecha de inicio (Nº 1)</div><input class="fi" type="date" id="tan-ini" oninput="calcTandaInfo()"></div></div>
+      <div class="ibox" id="tan-info" style="display:none">—</div>
+    </div>
+
+    <div class="m-footer">
+      <button class="btn btn-g" style="flex:1" onclick="closeModal('m-deu')">Cancelar</button>
+      <button class="btn btn-p" style="flex:2" id="deu-btn-save" onclick="guardarDeu()">Registrar deuda</button>
+    </div>
+  </div>
+</div>
+
+<!-- Tarjeta -->
+<div class="overlay" id="m-tar">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title" id="m-tar-title">Nueva tarjeta</div>
+    <div class="frow"><div class="fg"><div class="fl">Nombre de la tarjeta</div><input class="fi" id="tar-n" placeholder="Ej: BBVA Azul, Nu, Banamex"></div></div>
+    <div class="frow">
+      <div class="fg"><div class="fl">Día de corte (1-31)</div><input class="fi" type="number" id="tar-c" placeholder="5" min="1" max="31" inputmode="decimal"></div>
+      <div class="fg"><div class="fl">Día pago / días tras corte</div><input class="fi" type="number" id="tar-p" placeholder="25" min="1" max="31" inputmode="decimal"></div>
+    </div>
+    <div class="frow"><div class="fg">
+      <div class="fl">¿Cómo se calcula la fecha límite?</div>
+      <input type="hidden" id="tar-modo" value="DÍA DEL MES">
+      <div class="seg-ctrl" id="tar-modo-seg">
+        <button type="button" class="seg-btn on" data-val="DÍA DEL MES" onclick="setSeg('tar-modo','DÍA DEL MES')">Día fijo del mes</button>
+        <button type="button" class="seg-btn" data-val="DÍAS PARA PAGAR" onclick="setSeg('tar-modo','DÍAS PARA PAGAR')">Días tras corte</button>
+      </div>
+    </div></div>
+    <div class="frow"><div class="fg">
+      <div class="fl">Color de la tarjeta</div>
+      <input type="hidden" id="tar-col" value="tdc-b">
+      <div class="color-swatches" id="tar-col-swatches">
+        <div class="c-swatch on" data-col="tdc-b" style="background:#1A55C0" onclick="setTarColor('tdc-b',this)" title="Azul"></div>
+        <div class="c-swatch" data-col="tdc-g" style="background:#057055" onclick="setTarColor('tdc-g',this)" title="Verde"></div>
+        <div class="c-swatch" data-col="tdc-p" style="background:#5B21B6" onclick="setTarColor('tdc-p',this)" title="Morado"></div>
+        <div class="c-swatch" data-col="tdc-y" style="background:#EAB308" onclick="setTarColor('tdc-y',this)" title="Amarillo"></div>
+        <div class="c-swatch" data-col="tdc-o" style="background:#EA580C" onclick="setTarColor('tdc-o',this)" title="Naranja"></div>
+        <div class="c-swatch" data-col="tdc-r" style="background:#B91C1C" onclick="setTarColor('tdc-r',this)" title="Rojo"></div>
+        <div class="c-swatch" data-col="tdc-pk" style="background:#DB2777" onclick="setTarColor('tdc-pk',this)" title="Rosa"></div>
+        <div class="c-swatch" data-col="tdc-t" style="background:#0F766E" onclick="setTarColor('tdc-t',this)" title="Teal"></div>
+        <div class="c-swatch" data-col="tdc-a" style="background:#A05120" onclick="setTarColor('tdc-a',this)" title="Bronce"></div>
+        <div class="c-swatch" data-col="tdc-s" style="background:#374151" onclick="setTarColor('tdc-s',this)" title="Gris"></div>
+        <div class="c-swatch" data-col="tdc-k" style="background:#0A0A0A;border:1px solid #475569" onclick="setTarColor('tdc-k',this)" title="Negro mate"></div>
+        <div class="c-swatch" data-col="tdc-w" style="background:#F8FAFC;border:1px solid #94A3B8" onclick="setTarColor('tdc-w',this)" title="Blanco"></div>
+      </div>
+      <div class="custom-color-row">
+        <label for="tar-col-custom" style="font-size:11px;color:var(--text2)">Paleta personalizada:</label>
+        <input type="color" id="tar-col-custom" value="#1A55C0" oninput="onCustomTarColor(this.value)">
+        <span id="tar-col-hex" style="font-size:11px;font-family:var(--mono);color:var(--text3)">Predefinido</span>
+      </div>
+    </div></div>
+    <div class="m-footer">
+      <button class="btn btn-g" onclick="closeModal('m-tar')">Cancelar</button>
+      <button class="btn btn-p" id="tar-btn-save" onclick="guardarTar()">Guardar tarjeta</button>
+    </div>
+  </div>
+</div>
+
+<!-- Otros Gastos -->
+<div class="overlay" id="m-otros">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title" id="m-otros-title">🛍️ Nuevo gasto en efectivo</div>
+    <div class="frow"><div class="fg"><div class="fl">Concepto</div><input class="fi" id="otros-c" placeholder="Ej: Cine, comida, taxi..."></div></div>
+    <div class="frow">
+      <div class="fg"><div class="fl">Monto $ MXN</div><input class="fi" type="number" id="otros-m" inputmode="decimal" oninput="actualizarPreviewOtrosUsd()"></div>
+      <div class="fg"><div class="fl">Fecha</div><input class="fi" type="date" id="otros-f"></div>
+    </div>
+
+    <!-- Pago con dólares (solo visible si Divisas está activa) -->
+    <div id="otros-usd-section" style="display:none">
+      <div class="frow"><div class="fg" style="flex-direction:row;align-items:center;gap:10px">
+        <label class="cfg-check" style="margin:0;width:100%">
+          <input type="checkbox" id="otros-usd-chk" onchange="toggleOtrosUsd()">
+          💵 Pagué en efectivo con dólares
+        </label>
+      </div></div>
+      <div id="otros-usd-wrap" style="display:none;background:rgba(34,197,94,.06);border-left:3px solid var(--green);padding:10px 12px;margin-bottom:10px;border-radius:0 8px 8px 0">
+        <div class="frow"><div class="fg">
+          <div class="fl">USD que entregué (se descuentan de tu cuenta USD)</div>
+          <input class="fi" type="number" id="otros-usd-pago" step="0.01" inputmode="decimal" placeholder="Ej: 20" oninput="actualizarPreviewOtrosUsd()">
+        </div></div>
+        <div class="frow"><div class="fg">
+          <div class="fl">¿Cómo quieres calcular el cambio?</div>
+          <input type="hidden" id="otros-usd-modo" value="cambio">
+          <div class="seg-ctrl" id="otros-usd-modo-seg">
+            <button type="button" class="seg-btn on" data-val="cambio" onclick="setOtrosUsdModo('cambio')">💰 Poner cambio recibido</button>
+            <button type="button" class="seg-btn" data-val="tc" onclick="setOtrosUsdModo('tc')">💱 Poner tipo de cambio</button>
+          </div>
+        </div></div>
+        <div class="frow" id="otros-usd-cambio-row">
+          <div class="fg"><div class="fl">Cambio recibido en MXN</div><input class="fi" type="number" id="otros-usd-cambio" step="0.01" inputmode="decimal" placeholder="Ej: 50.00" oninput="actualizarPreviewOtrosUsd()"></div>
+        </div>
+        <div class="frow" id="otros-usd-tc-row" style="display:none">
+          <div class="fg"><div class="fl">¿A cuánto te tomaron el dólar? ($ MXN/USD)</div><input class="fi" type="number" id="otros-usd-tc-inp" step="0.01" inputmode="decimal" placeholder="Ej: 19.50" oninput="actualizarPreviewOtrosUsd()"></div>
+        </div>
+        <div id="otros-usd-preview" style="font-size:11px;color:var(--text2);margin-top:4px;display:none;line-height:1.5">
+          Total en MXN: <strong id="otros-usd-total" style="color:var(--green)">—</strong> ·
+          TC aplicado: <strong id="otros-usd-tc">—</strong>
+          <div id="otros-usd-calc-cambio" style="color:var(--blue);font-weight:600"></div>
+          <span id="otros-usd-mercado-info"></span>
+        </div>
+        <div style="font-size:10.5px;color:var(--text3);margin-top:4px">El cambio devuelto en MXN se agrega automáticamente como Extra en este periodo.</div>
+      </div>
+    </div>
+
+    <div class="frow"><div class="fg">
+      <div class="fl">¿Repetir en futuros periodos?</div>
+      <input type="hidden" id="otros-fijo" value="no">
+      <div class="seg-ctrl" id="otros-fijo-seg">
+        <button type="button" class="seg-btn on" data-val="no" onclick="setSeg('otros-fijo','no');toggleOtrosFijo()">Solo este</button>
+        <button type="button" class="seg-btn" data-val="fecha" onclick="setSeg('otros-fijo','fecha');toggleOtrosFijo()">Hasta fecha</button>
+        <button type="button" class="seg-btn" data-val="indef" onclick="setSeg('otros-fijo','indef');toggleOtrosFijo()">Indefinido</button>
+      </div>
+    </div></div>
+    <div id="otros-fijo-fecha" style="display:none">
+      <div class="frow"><div class="fg"><div class="fl">Fijar hasta</div><input class="fi" type="date" id="otros-hasta"></div></div>
+    </div>
+    <div class="m-footer">
+      <button class="btn btn-g" style="flex:1" onclick="closeModal('m-otros')">Cancelar</button>
+      <button class="btn btn-p" style="flex:2" id="otros-btn-save" onclick="guardarOtro()">Guardar gasto</button>
+    </div>
+  </div>
+</div>
+
+<!-- Administrar cuenta (Fase 2: Perfil 4 pestañas, Biometría, Plan y Soporte) -->
+<div class="overlay" id="m-cuenta">
+  <div class="modal" style="max-width:540px">
+    <div class="m-handle"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div class="m-title" style="margin-bottom:0">Mi Perfil</div>
+      <span id="perfil-plan-badge" class="badge b">FREE</span>
+    </div>
+
+    <!-- Pestañas del perfil -->
+    <div class="perfil-tabs" id="perfil-tabs">
+      <button type="button" class="ptab on" data-ptab="datos" onclick="switchPerfilTab('datos')">Mis datos</button>
+      <button type="button" class="ptab" data-ptab="seguridad" onclick="switchPerfilTab('seguridad')">Seguridad</button>
+      <button type="button" class="ptab" data-ptab="plan" onclick="switchPerfilTab('plan')">Mi Plan</button>
+      <button type="button" class="ptab" data-ptab="soporte" onclick="switchPerfilTab('soporte')">Soporte</button>
+    </div>
+
+    <!-- TAB 1: MIS DATOS -->
+    <div class="ptab-pane on" id="ptab-datos">
+      <div class="frow">
+        <div class="fg"><div class="fl">Nombre</div><input class="fi" id="cuenta-nombre" placeholder="Tu nombre"></div>
+        <div class="fg"><div class="fl">Apellido</div><input class="fi" id="cuenta-apellido" placeholder="Tu apellido"></div>
+      </div>
+      <div class="frow"><div class="fg"><div class="fl">Correo electrónico</div><input class="fi" type="email" id="cuenta-email" readonly style="opacity:.7;cursor:not-allowed"></div></div>
+      <div class="frow">
+        <div class="fg"><div class="fl">Teléfono (opcional)</div><input class="fi" type="tel" id="cuenta-telefono" placeholder="Ej. 998 123 4567"></div>
+        <div class="fg"><div class="fl">Fecha de nacimiento</div><input class="fi" type="date" id="cuenta-nacimiento"></div>
+      </div>
+      <div class="m-footer">
+        <button class="btn btn-g" style="flex:1" onclick="closeModal('m-cuenta')">Cerrar</button>
+        <button class="btn btn-p" style="flex:2" onclick="guardarCuentaDatos()">Guardar datos</button>
+      </div>
+    </div>
+
+    <!-- TAB 2: SEGURIDAD Y BIOMETRÍA -->
+    <div class="ptab-pane" id="ptab-seguridad" style="display:none">
+      <div class="sec-l" style="margin-top:0">Cambiar contraseña</div>
+      <div class="frow"><div class="fg"><div class="fl">Nueva contraseña (mín. 6 caracteres)</div><input class="fi" type="password" id="cuenta-pass" placeholder="••••••••"></div></div>
+      <div class="frow"><div class="fg"><div class="fl">Confirmar nueva contraseña</div><input class="fi" type="password" id="cuenta-pass2" placeholder="••••••••"></div></div>
+      <button type="button" class="btn btn-p btn-sm" style="width:100%;justify-content:center;margin-bottom:14px" onclick="guardarCuentaPassword()">Actualizar contraseña</button>
+
+      <!-- Biometría (solo visible en celulares) -->
+      <div id="bio-config-box" style="display:none;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div>
+            <div style="font-size:13px;font-weight:700;color:var(--text)">Face ID / Huella dactilar</div>
+            <div style="font-size:11px;color:var(--text2);margin-top:2px" id="bio-status-txt">Actívalo para desbloquear Woltrol en 1 segundo desde este celular.</div>
+          </div>
+          <div class="tog" id="tog-bio" onclick="toggleBiometriaMovil()"><div class="tog-dot"></div></div>
+        </div>
+      </div>
+      <div id="bio-pc-note" style="display:none;font-size:11px;color:var(--text3);background:var(--bg3);padding:10px 12px;border-radius:8px;border:1px solid var(--border)">
+        El desbloqueo con Face ID / Huella está disponible únicamente al abrir Woltrol desde tu celular (iPhone o Android). En computadora sigues entrando con tu contraseña.
+      </div>
+
+      <div class="m-footer">
+        <button class="btn btn-g" style="flex:1" onclick="closeModal('m-cuenta')">Cerrar</button>
+      </div>
+    </div>
+
+    <!-- TAB 3: MI PLAN, MERCADO PAGO Y REFERIDOS -->
+    <div class="ptab-pane" id="ptab-plan" style="display:none">
+      <div style="background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text3)">Tu plan actual</div>
+          <span id="plan-card-badge" class="badge b">FREE</span>
+        </div>
+        <div id="plan-card-title" style="font-size:18px;font-weight:800;color:var(--text)">Woltrol Free</div>
+        <div id="plan-card-desc" style="font-size:12px;color:var(--text2);margin-top:4px;line-height:1.4">Control financiero personal sincronizado en la nube.</div>
+      </div>
+
+      <!-- Planes Mercado Pago (solo visible para usuarios FREE o sin vitalicio) -->
+      <div id="perfil-upgrade-box" style="display:none;margin-bottom:12px">
+        <div class="sec-l" style="margin-top:0">Mejorar a Woltrol Pro</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;display:flex;flex-direction:column;justify-content:space-between">
+            <div>
+              <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text3)">Mensual</div>
+              <div id="usr-price-mes" style="font-size:20px;font-weight:800;font-family:var(--mono);margin:3px 0">$49.00</div>
+              <div style="font-size:10.5px;color:var(--text3);margin-bottom:10px">MXN / mes · Cancela cuando quieras</div>
+            </div>
+            <button type="button" class="btn btn-g btn-sm" style="width:100%;justify-content:center" onclick="iniciarPagoMercadoPago('mensual', null, this)">Elegir mensual</button>
+          </div>
+          <div style="background:linear-gradient(160deg,rgba(99,102,241,.14),var(--bg3));border:1px solid rgba(99,102,241,.45);border-radius:10px;padding:12px;display:flex;flex-direction:column;justify-content:space-between">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--green)">Anual</span>
+                <span id="usr-price-save" class="badge g" style="font-size:9px">AHORRA</span>
+              </div>
+              <div id="usr-price-anio" style="font-size:20px;font-weight:800;font-family:var(--mono);color:var(--green);margin:3px 0">$449.00</div>
+              <div style="font-size:10.5px;color:var(--text3);margin-bottom:10px">MXN / año · Pago seguro Mercado Pago</div>
+            </div>
+            <button type="button" class="btn btn-p btn-sm" style="width:100%;justify-content:center" onclick="iniciarPagoMercadoPago('anual', null, this)">Elegir anual</button>
+          </div>
+        </div>
+        <div id="mp-checkout-err" style="display:none;color:var(--red);font-size:11.5px;margin-top:8px"></div>
+      </div>
+
+      <div class="sec-l">Ofertas disponibles para ti</div>
+      <div id="perfil-ofertas-list" style="margin-bottom:12px">
+        <div style="font-size:12px;color:var(--text3)">No tienes ofertas activas en este momento.</div>
+      </div>
+
+      <!-- Programa de Referidos -->
+      <div id="perfil-ref-box" style="display:none;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--blue);margin-bottom:4px">Invita amigos y gana Pro gratis</div>
+        <div id="perfil-ref-desc" style="font-size:11.5px;color:var(--text2);line-height:1.4;margin-bottom:8px">Comparte tu enlace único para ganar días de Woltrol Pro.</div>
+        <div style="display:flex;gap:6px">
+          <input class="fi" id="perfil-ref-link" readonly style="font-size:11.5px;padding:6px 10px">
+          <button type="button" class="btn btn-p btn-sm" onclick="copiarLinkReferido()">Copiar</button>
+        </div>
+      </div>
+
+      <div class="m-footer">
+        <button class="btn btn-g" style="flex:1" onclick="closeModal('m-cuenta')">Cerrar</button>
+      </div>
+    </div>
+
+    <!-- TAB 4: SOPORTE (TICKETS) -->
+    <div class="ptab-pane" id="ptab-soporte" style="display:none">
+      <div style="font-size:12px;color:var(--text2);margin-bottom:10px;line-height:1.4">
+        ¿Encontraste un fallo o tienes una duda? Envíanos un ticket y te responderemos aquí mismo.
+      </div>
+      <div class="frow"><div class="fg"><div class="fl">Asunto</div><input class="fi" id="sup-asunto" placeholder="Ej. Error al guardar una compra TDC"></div></div>
+      <div class="frow"><div class="fg"><div class="fl">Describe qué pasó</div><textarea class="fi" id="sup-mensaje" rows="3" placeholder="Cuéntanos con detalle qué estabas haciendo..." style="resize:vertical"></textarea></div></div>
+      <div id="sup-msg" style="display:none;font-size:12px;margin-bottom:8px"></div>
+      <button type="button" id="btn-sup-send" class="btn btn-p" style="width:100%;justify-content:center;margin-bottom:14px" onclick="enviarTicketSoporte()">Enviar ticket de soporte</button>
+
+      <div class="sec-l">Mis tickets recientes</div>
+      <div id="sup-tickets-list" style="max-height:190px;overflow-y:auto">
+        <div class="empty" style="padding:14px">Sin tickets enviados aún.</div>
+      </div>
+
+      <div class="m-footer">
+        <button class="btn btn-g" style="flex:1" onclick="closeModal('m-cuenta')">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Guía Instalación iOS (Safari) -->
+<div class="overlay" id="m-pwa-ios">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title">Instalar Woltrol en iPhone</div>
+    <div style="font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:14px">
+      1. Toca el botón <strong>Compartir</strong> (el cuadrito con la flecha hacia arriba) en la barra inferior de Safari.<br>
+      2. Desliza hacia abajo y selecciona <strong>"Agregar a inicio"</strong>.<br>
+      3. Toca <strong>Agregar</strong> arriba a la derecha. ¡Listo!
+    </div>
+    <div class="m-footer">
+      <button class="btn btn-p" style="flex:1;justify-content:center" onclick="closeModal('m-pwa-ios')">Entendido</button>
+    </div>
+  </div>
+</div>
+
+<!-- Panel de admin -->
+<div class="overlay" id="m-admin">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title">Panel de administración</div>
+
+    <!-- Section: Crear usuario -->
+    <div class="cfg-section">
+      <div class="cfg-section-hdr" onclick="toggleCfgSection(this.parentElement)"><span>Crear nuevo usuario</span><span class="cfg-arrow">›</span></div>
+      <div class="cfg-section-body" style="display:none">
+        <div class="frow">
+          <div class="fg"><div class="fl">Usuario</div><input class="fi" id="adm-user" placeholder="usuario"></div>
+          <div class="fg"><div class="fl">Contraseña</div><input class="fi" type="password" id="adm-pass"></div>
+        </div>
+        <div class="frow">
+          <div class="fg"><div class="fl">Nombre</div><input class="fi" id="adm-nombre"></div>
+          <div class="fg"><div class="fl">Apellido</div><input class="fi" id="adm-apellido"></div>
+        </div>
+        <div class="frow"><div class="fg"><div class="fl">Correo electrónico (opcional)</div><input class="fi" type="email" id="adm-email" placeholder="correo@ejemplo.com"></div></div>
+        <div class="frow"><div class="fg"><div class="fl">Rol</div>
+          <select class="fi" id="adm-rol"><option value="user">Usuario normal</option><option value="admin">Administrador</option></select>
+        </div></div>
+        <button class="btn btn-p" style="width:100%;margin-top:8px" onclick="crearUsuario()">Crear usuario</button>
+      </div>
+    </div>
+
+    <!-- Section: Usuarios registrados -->
+    <div class="cfg-section">
+      <div class="cfg-section-hdr" onclick="toggleCfgSection(this.parentElement)"><span>Usuarios registrados</span><span class="cfg-arrow">›</span></div>
+      <div class="cfg-section-body" style="display:none">
+        <div id="adm-users-list"></div>
+      </div>
+    </div>
+
+    <div class="m-footer">
+      <button class="btn btn-g" style="flex:1" onclick="closeModal('m-admin')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- Recuperar contraseña -->
+<div class="overlay" id="m-recuperar" style="z-index:10000">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title">🔑 Recuperar contraseña</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.5">
+      Ingresa tu usuario o correo registrado. Si olvidaste tu clave, puedes solicitar ayuda o enviar tu enlace de recuperación.
+    </div>
+    <div class="frow"><div class="fg"><div class="fl">Usuario o Correo</div><input class="fi" id="rec-ident" placeholder="Ej: tu_usuario o correo@ejemplo.com"></div></div>
+    <div id="rec-msg" style="display:none;font-size:12px;margin-bottom:10px;line-height:1.4"></div>
+    <div class="m-footer">
+      <button class="btn btn-g" style="flex:1" onclick="closeModal('m-recuperar')">Cerrar</button>
+      <button class="btn btn-p" style="flex:2" onclick="procesarRecuperacion()">Enviar enlace</button>
+    </div>
+  </div>
+</div>
+
+
+
+<!-- Exportar PDF TDC (Voucher) -->
+<div class="overlay" id="m-pdf-tdc">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title">Exportar Voucher PDF — TDC</div>
+    <div class="frow"><div class="fg">
+      <div class="fl">Tarjetas a incluir</div>
+      <select class="fi" id="pdf-tdc-tar"></select>
+    </div></div>
+    <div class="frow"><div class="fg">
+      <div class="fl">¿Qué gastos incluir?</div>
+      <input type="hidden" id="pdf-tdc-filtro" value="ambos">
+      <div class="seg-ctrl" id="pdf-tdc-filtro-seg">
+        <button type="button" class="seg-btn" data-val="mio" onclick="setSeg('pdf-tdc-filtro','mio')">Solo mío</button>
+        <button type="button" class="seg-btn" data-val="terceros" onclick="setSeg('pdf-tdc-filtro','terceros')">Solo terceros</button>
+        <button type="button" class="seg-btn on" data-val="ambos" onclick="setSeg('pdf-tdc-filtro','ambos')">Ambos</button>
+      </div>
+    </div></div>
+    <div class="ibox" style="margin-bottom:0">
+      Se generará un formato tipo voucher del periodo activo con desglose por tarjeta, mensualidades MSI (ej. 9/12), montos de esta quincena/semana y totales finales.
+    </div>
+    <div class="m-footer">
+      <button class="btn btn-g" onclick="closeModal('m-pdf-tdc')">Cancelar</button>
+      <button class="btn btn-p" id="btn-gen-pdf-tdc" onclick="generarPdfTdc()">Descargar PDF</button>
+    </div>
+  </div>
+</div>
+
+<!-- Crear / Editar Apartado de Ahorro -->
+<div class="overlay" id="m-aho-apartado">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title" id="m-aho-ap-title">Nuevo apartado de ahorro</div>
+    <div class="frow"><div class="fg"><div class="fl">Nombre del apartado</div><input class="fi" id="aho-ap-nombre" placeholder="Ej: Coche, Zapatos, Emergencias"></div></div>
+    <div class="frow"><div class="fg"><div class="fl">Meta objetivo $ (opcional)</div><input class="fi" type="number" id="aho-ap-meta" placeholder="Ej: 15000" inputmode="decimal"></div></div>
+    <div class="frow"><div class="fg">
+      <div class="fl">Modo de aportación por periodo</div>
+      <input type="hidden" id="aho-ap-modo" value="manual">
+      <div class="seg-ctrl" id="aho-ap-modo-seg">
+        <button type="button" class="seg-btn on" data-val="manual" onclick="setSeg('aho-ap-modo','manual');toggleAhoApModo()">Manual</button>
+        <button type="button" class="seg-btn" data-val="auto" onclick="setSeg('aho-ap-modo','auto');toggleAhoApModo()">Automático</button>
+      </div>
+    </div></div>
+    <div id="aho-ap-auto-wrap" style="display:none">
+      <div class="frow">
+        <div class="fg"><div class="fl">Tipo automático</div>
+          <select class="fi" id="aho-ap-auto-tipo">
+            <option value="fijo">Cantidad fija ($)</option>
+            <option value="pct">Porcentaje del periodo (%)</option>
+          </select>
+        </div>
+        <div class="fg"><div class="fl">Valor</div><input class="fi" type="number" id="aho-ap-auto-val" placeholder="Ej: 500 o 10" inputmode="decimal"></div>
+      </div>
+    </div>
+    <div class="m-footer">
+      <button class="btn btn-g" onclick="closeModal('m-aho-apartado')">Cancelar</button>
+      <button class="btn btn-p" id="aho-ap-btn-save" onclick="guardarApartado()">Guardar apartado</button>
+    </div>
+  </div>
+</div>
+
+<!-- Aportar a un Apartado -->
+<div class="overlay" id="m-aho-aporte">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title" id="m-aho-aporte-title">Registrar ahorro</div>
+    <div class="frow">
+      <div class="fg"><div class="fl">Monto a guardar $ MXN</div><input class="fi" type="number" id="aho-aporte-monto" placeholder="500" inputmode="decimal"></div>
+      <div class="fg"><div class="fl">Fecha</div><input class="fi" type="date" id="aho-aporte-fecha"></div>
+    </div>
+    <div class="frow"><div class="fg"><div class="fl">Nota (opcional)</div><input class="fi" id="aho-aporte-nota" placeholder="Ej: Quincena diciembre"></div></div>
+    <div class="m-footer">
+      <button class="btn btn-g" onclick="closeModal('m-aho-aporte')">Cancelar</button>
+      <button class="btn btn-p" onclick="guardarAporteApartado()">Guardar aporte</button>
+    </div>
+  </div>
+</div>
+
+<!-- Exportar PDF Ahorro -->
+<div class="overlay" id="m-pdf-aho">
+  <div class="modal">
+    <div class="m-handle"></div>
+    <div class="m-title">Exportar Historial de Ahorro (PDF)</div>
+    <div class="frow"><div class="fg">
+      <div class="fl">Apartados a exportar</div>
+      <select class="fi" id="pdf-aho-ap"></select>
+    </div></div>
+    <div class="ibox" style="margin-bottom:0">
+      Incluye todas las fechas de ahorro, montos guardados y el total acumulado por apartado.
+    </div>
+    <div class="m-footer">
+      <button class="btn btn-g" onclick="closeModal('m-pdf-aho')">Cancelar</button>
+      <button class="btn btn-p" id="btn-gen-pdf-aho" onclick="generarPdfAho()">Descargar PDF</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="js/main.js?v=8.0"></script>
+<script src="js/auth.js?v=8.0"></script>
+<script src="js/v4.js?v=8.0"></script>
+<script src="js/admin.js?v=8.0"></script>
 </body>
 </html>

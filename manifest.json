@@ -1,9 +1,21 @@
 {
-  "name": "Woltrol - Control Financiero",
+  "name": "Woltrol — Control Financiero",
   "short_name": "Woltrol",
   "start_url": "/index.html",
   "display": "standalone",
-  "background_color": "#0b1120",
-  "theme_color": "#0b1120",
-  "icons": []
+  "background_color": "#0F1117",
+  "theme_color": "#0F1117",
+  "icons": [
+    {
+      "src": "img/woltrol-apple-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "img/woltrol-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }

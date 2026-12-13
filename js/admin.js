@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════
-// WOLTROL — FASE 3 v7.2: DASHBOARD ANALÍTICO + GASTOS + PROMOS PRO
+// WOLTROL — FASE 3 v7.3: PANEL ADMIN PROFESIONAL COMPLETO
 // ═══════════════════════════════════════════════════════
 (function(){
   'use strict';
@@ -11,11 +11,14 @@
   let _admTickets = [];
   let _admPrecios = { precio_mensual: 49, precio_anual: 449 };
   let _promoSelectedIds = new Set();
+  let _usrFilter = 'todos';
+  let _eqFilter = 'todos';
+  let _modalUserId = null;
 
   const TAB_TITLES = {
     resumen: 'Dashboard General',
     finanzas: 'Gastos Propios y Ventas',
-    usuarios: 'Usuarios (Clientes)',
+    usuarios: 'Directorio de Usuarios',
     equipo: 'Equipo de Administración',
     precios: 'Precios y Promociones',
     soporte: 'Bandeja de Soporte'
@@ -24,10 +27,10 @@
   function _esAdmin(){ return CURRENT_USER && (CURRENT_USER.rol === 'superadmin' || CURRENT_USER.rol === 'admin'); }
   function _esSuperadmin(){ return CURRENT_USER && CURRENT_USER.rol === 'superadmin'; }
 
-  // ── TRACKING DE ACTIVIDAD Y SECCIONES (PARA MÉTRICAS DEL DASHBOARD) ──
+  // ── TRACKING DE ACTIVIDAD Y SECCIONES ───────────────────
   let _sessionTracked = false;
   window.registrarActividadUsuario = function(seccion, esInicio=false){
-    if(!CURRENT_USER || CURRENT_USER.rol !== 'user') return; // Solo medir clientes reales
+    if(!CURRENT_USER || CURRENT_USER.rol !== 'user') return;
     const incSesion = esInicio && !_sessionTracked;
     if(incSesion) _sessionTracked = true;
     supa.rpc('registrar_actividad_app', {
@@ -35,8 +38,6 @@
       p_es_sesion: incSesion
     }).then(()=>{}).catch(()=>{});
   };
-
-  // Enganchar cambios de pestaña para medir secciones más consumidas
   const _origGoTab = window.goTab;
   if(typeof _origGoTab === 'function'){
     window.goTab = function(tabId, btn){
@@ -53,7 +54,7 @@
     if(id('app-wrapper')) id('app-wrapper').style.display = 'none';
     if(id('admin-mode-wrapper')) id('admin-mode-wrapper').style.display = 'block';
     if(id('adm-role-lbl')) id('adm-role-lbl').textContent = _esSuperadmin() ? 'Superadmin' : 'Admin';
-    if(id('adm-add-admin-box')) id('adm-add-admin-box').style.display = _esSuperadmin() ? 'block' : 'none';
+    if(id('adm-btn-add-admin')) id('adm-btn-add-admin').style.display = _esSuperadmin() ? '' : 'none';
     switchAdminTab('resumen');
     await admCargarTodo();
   };
@@ -77,15 +78,21 @@
 
   async function admCargarTodo(){
     try {
+      // Sin .order('created_at') en perfiles para evitar fallos si la columna es creado_en
       const [pRes, gRes, pgRes, prRes, precRes, tRes] = await Promise.all([
-        supa.from('perfiles').select('*').order('created_at', { ascending: false }),
+        supa.from('perfiles').select('*'),
         supa.from('admin_gastos').select('*').order('creado_en', { ascending: false }),
         supa.from('pagos_historial').select('*').order('creado_en', { ascending: false }).limit(50),
         supa.from('admin_promociones').select('*').order('creado_en', { ascending: false }),
         supa.from('admin_config_precios').select('*').eq('id', 1).maybeSingle(),
         supa.from('soporte_tickets').select('*').order('creado_en', { ascending: false }).limit(100)
       ]);
-      _admPerfiles = pRes.data || [];
+      if(pRes.error) console.warn('perfiles error:', pRes.error);
+      _admPerfiles = (pRes.data || []).sort((a, b) => {
+        const da = new Date(a.creado_en || a.created_at || 0).getTime();
+        const db = new Date(b.creado_en || b.created_at || 0).getTime();
+        return db - da;
+      });
       _admGastos = gRes.data || [];
       _admPagos = pgRes.data || [];
       _admPromos = prRes.data || [];
@@ -105,32 +112,49 @@
     }
   }
 
+  // Equivalente mensual automático (quincenal = x2, semanal = x4.33, anual = /12)
+  function _gastoMensualEq(g){
+    const m = parseFloat(g.monto || 0);
+    if(g.frecuencia === 'semanal') return m * 4.3333;
+    if(g.frecuencia === 'quincenal') return m * 2;
+    if(g.frecuencia === 'anual') return m / 12;
+    if(g.frecuencia === 'unico'){
+      const ahora = new Date(), d = new Date(g.creado_en);
+      return (d.getMonth() === ahora.getMonth() && d.getFullYear() === ahora.getFullYear()) ? m : 0;
+    }
+    return m; // mensual
+  }
+
   function _calcIngresosYGastosMes(){
     const ahora = new Date(), mesAct = ahora.getMonth(), anioAct = ahora.getFullYear();
     const pagosMes = _admPagos.filter(p => p.estado === 'aprobado' && new Date(p.creado_en).getMonth() === mesAct && new Date(p.creado_en).getFullYear() === anioAct);
     const ingMes = pagosMes.reduce((a, p) => a + parseFloat(p.monto_mxn || 0), 0);
-    const gasMes = _admGastos.filter(g => g.activo !== false).reduce((a, g) => {
-      const m = parseFloat(g.monto || 0);
-      if(g.frecuencia === 'anual') return a + (m / 12);
-      if(g.frecuencia === 'unico'){
-        const d = new Date(g.creado_en);
-        return (d.getMonth() === mesAct && d.getFullYear() === anioAct) ? a + m : a;
-      }
-      return a + m;
-    }, 0);
+    const gasMes = _admGastos.filter(g => g.activo !== false).reduce((a, g) => a + _gastoMensualEq(g), 0);
     return { pagosMes, ingMes, gasMes, neta: ingMes - gasMes };
   }
 
-  // ── 1. DASHBOARD ANALÍTICO (PASTEL + FRECUENCIA + SECCIONES) ──
+  function _tipoPlan(u){
+    if(u.plan_vitalicio || u.plan_origen === 'vitalicio') return 'vitalicio';
+    if(u.plan === 'pro') return (u.plan_origen === 'cortesia') ? 'cortesia' : 'pago';
+    return 'free';
+  }
+
+  // ── 1. DASHBOARD ANALÍTICO ──────────────────────────────
   function admRenderDashboard(){
     const { pagosMes, ingMes, gasMes, neta } = _calcIngresosYGastosMes();
     const clientes = _admPerfiles.filter(u => u.rol === 'user');
     const total = clientes.length;
-    const nPro = clientes.filter(u => u.plan === 'pro' || u.plan_vitalicio).length;
-    const nFree = total - nPro;
+    let nPaga = 0, nCort = 0, nVit = 0, nFree = 0;
+    clientes.forEach(u => {
+      const t = _tipoPlan(u);
+      if(t === 'pago') nPaga++;
+      else if(t === 'cortesia') nCort++;
+      else if(t === 'vitalicio') nVit++;
+      else nFree++;
+    });
+    const nProTot = nPaga + nCort + nVit;
 
-    const ahora = Date.now();
-    const d1 = 86400000;
+    const ahora = Date.now(), d1 = 86400000;
     let cHoy = 0, cSem = 0, cMes = 0, cInact = 0;
     clientes.forEach(u => {
       if(!u.ultima_actividad){ cInact++; return; }
@@ -141,9 +165,8 @@
       else cInact++;
     });
 
-    // KPIs
     if(id('adm-kpi-usr')) id('adm-kpi-usr').textContent = String(total);
-    if(id('adm-kpi-usr-sub')) id('adm-kpi-usr-sub').textContent = `${nFree} Free · ${nPro} Pro`;
+    if(id('adm-kpi-usr-sub')) id('adm-kpi-usr-sub').textContent = `${nFree} Free · ${nPaga} Pro · ${nCort} Cortesía`;
     if(id('adm-kpi-hoy')) id('adm-kpi-hoy').textContent = String(cHoy);
     if(id('adm-kpi-sem-sub')) id('adm-kpi-sem-sub').textContent = `${cHoy + cSem} en los últimos 7 días`;
     if(id('adm-kpi-ing')) id('adm-kpi-ing').textContent = mxn(ingMes);
@@ -154,33 +177,27 @@
     }
     if(id('adm-kpi-gas-sub')) id('adm-kpi-gas-sub').textContent = `Gastos: ${mxn(gasMes)}/mes`;
 
-    // Gráfica de Pastel (Donut): Free vs Pro
+    // Gráfica Donut (Paga + Cortesía/Vitalicio + Free)
     const donut = id('adm-donut-plans');
-    const pctPro = total > 0 ? Math.round((nPro / total) * 100) : 0;
-    const pctFree = total > 0 ? (100 - pctPro) : 0;
-    const degPro = total > 0 ? Math.round((nPro / total) * 360) : 0;
+    const degPaga = total > 0 ? Math.round((nPaga / total) * 360) : 0;
+    const degCort = total > 0 ? Math.round(((nCort + nVit) / total) * 360) : 0;
     if(donut){
       donut.style.background = total > 0
-        ? `conic-gradient(var(--green) 0deg ${degPro}deg, var(--blue) ${degPro}deg 360deg)`
+        ? `conic-gradient(#6366F1 0deg ${degPaga}deg, #F59E0B ${degPaga}deg ${degPaga + degCort}deg, #334155 ${degPaga + degCort}deg 360deg)`
         : `conic-gradient(var(--bg4) 0deg 360deg)`;
     }
     if(id('adm-donut-total')) id('adm-donut-total').textContent = String(total);
     if(id('adm-donut-legend')){
+      const pPaga = total ? Math.round((nPaga/total)*100) : 0;
+      const pCort = total ? Math.round(((nCort+nVit)/total)*100) : 0;
+      const pFree = total ? Math.max(0, 100 - pPaga - pCort) : 0;
       id('adm-donut-legend').innerHTML = `
-        <div class="adm-leg-row">
-          <div class="adm-leg-left"><span class="adm-leg-dot" style="background:var(--green)"></span><span>Woltrol PRO</span></div>
-          <strong style="font-family:var(--mono)">${nPro} (${pctPro}%)</strong>
-        </div>
-        <div class="adm-leg-row">
-          <div class="adm-leg-left"><span class="adm-leg-dot" style="background:var(--blue)"></span><span>Woltrol FREE</span></div>
-          <strong style="font-family:var(--mono)">${nFree} (${pctFree}%)</strong>
-        </div>
-        <div style="font-size:11px;color:var(--text3);border-top:1px solid var(--border);padding-top:8px">
-          Tasa de conversión a Pro: <strong style="color:var(--text)">${pctPro}%</strong>
-        </div>`;
+        <div class="adm-leg-row"><div class="adm-leg-left"><span class="adm-leg-dot" style="background:#6366F1"></span><span>Pro de Paga</span></div><strong style="font-family:var(--mono)">${nPaga} (${pPaga}%)</strong></div>
+        <div class="adm-leg-row"><div class="adm-leg-left"><span class="adm-leg-dot" style="background:#F59E0B"></span><span>Cortesía / Vitalicio</span></div><strong style="font-family:var(--mono)">${nCort+nVit} (${pCort}%)</strong></div>
+        <div class="adm-leg-row"><div class="adm-leg-left"><span class="adm-leg-dot" style="background:#475569"></span><span>Plan Free</span></div><strong style="font-family:var(--mono)">${nFree} (${pFree}%)</strong></div>`;
     }
 
-    // Gráfica de Barras: Frecuencia de Uso
+    // Frecuencia de uso
     const freqBox = id('adm-freq-bars');
     if(freqBox){
       const base = Math.max(1, total);
@@ -192,14 +209,11 @@
       ];
       freqBox.innerHTML = rows.map(r => {
         const pct = Math.round((r.val / base) * 100);
-        return `<div class="adm-bar-item">
-          <div class="adm-bar-top"><span style="color:var(--text2)">${r.lbl}</span><strong style="font-family:var(--mono)">${r.val} (${pct}%)</strong></div>
-          <div class="adm-bar-track"><div class="adm-bar-fill" style="width:${pct}%;background:${r.col}"></div></div>
-        </div>`;
+        return `<div class="adm-bar-item"><div class="adm-bar-top"><span style="color:var(--text2)">${r.lbl}</span><strong style="font-family:var(--mono)">${r.val} (${pct}%)</strong></div><div class="adm-bar-track"><div class="adm-bar-fill" style="width:${pct}%;background:${r.col}"></div></div></div>`;
       }).join('');
     }
 
-    // Gráfica de Barras: Secciones más consumidas
+    // Secciones más consumidas
     const secBox = id('adm-sec-bars');
     if(secBox){
       const conteo = {};
@@ -207,30 +221,21 @@
         const uso = u.secciones_uso || {};
         Object.keys(uso).forEach(k => { conteo[k] = (conteo[k] || 0) + (parseInt(uso[k]) || 0); });
       });
-      const nombres = {
-        principal:'Principal', compras:'Compras TDC', tdc:'Tarjetas (TDC)', msi:'MSI',
-        servicios:'Servicios', deudas:'Deudas y Tandas', otros:'Otros Gastos',
-        ahorro:'Ahorro', extras:'Extras', divisas:'Divisas (USD)'
-      };
+      const nombres = { principal:'Principal', compras:'Compras TDC', tdc:'Tarjetas (TDC)', msi:'MSI', servicios:'Servicios', deudas:'Deudas y Tandas', otros:'Otros Gastos', ahorro:'Ahorro', extras:'Extras', divisas:'Divisas (USD)' };
       const entries = Object.entries(conteo).sort((a, b) => b[1] - a[1]);
       if(!entries.length){
-        secBox.innerHTML = '<div style="font-size:12px;color:var(--text3);padding:8px 0">Aún no hay visitas registradas. Se irá llenando automáticamente conforme los clientes naveguen por la app.</div>';
+        secBox.innerHTML = '<div style="font-size:12px;color:var(--text3);padding:8px 0">Aún no hay visitas registradas de clientes.</div>';
       } else {
-        const maxV = Math.max(1, entries[0][1]);
-        const totV = entries.reduce((a, x) => a + x[1], 0);
+        const maxV = Math.max(1, entries[0][1]), totV = entries.reduce((a, x) => a + x[1], 0);
         secBox.innerHTML = entries.map(([k, v]) => {
-          const w = Math.round((v / maxV) * 100);
-          const pct = Math.round((v / totV) * 100);
-          return `<div class="adm-bar-item">
-            <div class="adm-bar-top"><span>${nombres[k] || k}</span><strong style="font-family:var(--mono)">${v} visitas (${pct}%)</strong></div>
-            <div class="adm-bar-track"><div class="adm-bar-fill" style="width:${w}%;background:var(--purple)"></div></div>
-          </div>`;
+          const w = Math.round((v / maxV) * 100), pct = Math.round((v / totV) * 100);
+          return `<div class="adm-bar-item"><div class="adm-bar-top"><span>${nombres[k] || k}</span><strong style="font-family:var(--mono)">${v} visitas (${pct}%)</strong></div><div class="adm-bar-track"><div class="adm-bar-fill" style="width:${w}%;background:var(--purple)"></div></div></div>`;
         }).join('');
       }
     }
   }
 
-  // ── 2. GASTOS PROPIOS Y VENTAS (PESTAÑA APARTE) ─────────
+  // ── 2. GASTOS PROPIOS Y VENTAS ──────────────────────────
   function admRenderFinanzas(){
     const { ingMes, gasMes, neta } = _calcIngresosYGastosMes();
     if(id('adm-fin-ing')) id('adm-fin-ing').textContent = mxn(ingMes);
@@ -240,16 +245,18 @@
       id('adm-fin-net').className = 'adm-kpi-v ' + (neta >= 0 ? 'g' : 'r');
     }
 
+    const freqLbls = { semanal:'Semanal', quincenal:'Quincenal', mensual:'Mensual', anual:'Anual', unico:'Pago único' };
     const gList = id('adm-gastos-list');
     if(gList){
       gList.innerHTML = !_admGastos.length ? '<div class="empty" style="padding:14px">Sin gastos registrados aún.</div>' : _admGastos.map(g => {
-        const m = parseFloat(g.monto || 0), mesEq = g.frecuencia === 'anual' ? (m / 12) : m;
-        return `<div class="adm-row-card"><div><div style="font-size:13px;font-weight:700">${g.concepto}</div><div style="font-size:11px;color:var(--text3)">${g.frecuencia.toUpperCase()} · ${mxn(m)}${g.frecuencia==='anual'?` (≈ ${mxn(mesEq)}/mes)`:''}</div></div><button type="button" class="btn btn-danger btn-sm" onclick="admBorrarGasto(${g.id})">×</button></div>`;
+        const m = parseFloat(g.monto || 0), eq = _gastoMensualEq(g);
+        const sub = (g.frecuencia === 'mensual' || g.frecuencia === 'unico') ? `${freqLbls[g.frecuencia]||g.frecuencia} · ${mxn(m)}` : `${freqLbls[g.frecuencia]||g.frecuencia} · ${mxn(m)} (≈ ${mxn(eq)}/mes)`;
+        return `<div class="adm-row-card"><div><div style="font-size:13px;font-weight:700">${g.concepto}</div><div style="font-size:11px;color:var(--text3)">${sub}</div></div><button type="button" class="btn btn-danger btn-sm" onclick="admBorrarGasto(${g.id})">×</button></div>`;
       }).join('');
     }
     const pList = id('adm-pagos-list');
     if(pList){
-      pList.innerHTML = !_admPagos.length ? '<div class="empty" style="padding:18px">Aún no hay ventas registradas. Se llenará automáticamente en la Fase 4 con Mercado Pago.</div>' : _admPagos.map(p => {
+      pList.innerHTML = !_admPagos.length ? '<div class="empty" style="padding:18px">Sin ventas registradas aún. Se llenará automáticamente en la Fase 4 con Mercado Pago.</div>' : _admPagos.map(p => {
         const f = new Date(p.creado_en).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' });
         return `<div class="adm-row-card"><div><div style="font-size:12.5px;font-weight:700">${p.email}</div><div style="font-size:11px;color:var(--text3)">${f} · ${p.plan.toUpperCase()} (${p.periodo})</div></div><div style="text-align:right"><div style="font-size:13px;font-weight:800;color:var(--green);font-family:var(--mono)">+${mxn(p.monto_mxn)}</div><span class="badge ${p.estado==='aprobado'?'g':'a'}">${p.estado}</span></div></div>`;
       }).join('');
@@ -266,90 +273,252 @@
   };
   window.admBorrarGasto = async function(gid){ if(confirm('¿Eliminar este gasto?')){ await supa.from('admin_gastos').delete().eq('id', gid); await admCargarTodo(); } };
 
-  // ── 3. USUARIOS (CON FECHA DE CREACIÓN, ACTIVIDAD Y SESIONES) ──
+  // ── 3. USUARIOS (CONTEOS + SUPER FILTROS + TABLA + MODAL GESTIONAR) ──
   function _fmtHace(iso){
     if(!iso) return 'Sin actividad';
     const diff = Date.now() - new Date(iso).getTime();
     const mins = Math.floor(diff / 60000);
     if(mins < 60) return mins <= 2 ? 'Ahora mismo' : `Hace ${mins} min`;
     const hrs = Math.floor(mins / 60);
-    if(hrs < 24) return `Hoy (hace ${hrs}h)`;
+    if(hrs < 24) return `Hoy (${hrs}h)`;
     const dias = Math.floor(hrs / 24);
     if(dias === 1) return 'Ayer';
-    return `Hace ${dias} días`;
+    return `Hace ${dias}d`;
   }
+
+  function _diasParaVencer(iso){
+    if(!iso) return null;
+    const hoy = new Date(); hoy.setHours(0,0,0,0);
+    const v = new Date(iso); v.setHours(0,0,0,0);
+    return Math.round((v - hoy) / 86400000);
+  }
+
+  window.admSetUserFilter = function(f){
+    _usrFilter = f;
+    document.querySelectorAll('#adm-usr-chips .adm-chip').forEach(b => b.classList.toggle('on', b.dataset.uf === f));
+    admRenderUsuarios();
+  };
 
   window.admRenderUsuarios = function(){
-    const el = id('adm-clientes-list'); if(!el) return;
-    const q = (id('adm-usr-search')?.value || '').trim().toLowerCase();
-    const fPlan = id('adm-usr-plan-filter')?.value || 'todos';
-    const clientes = _admPerfiles.filter(u => u.rol === 'user').filter(u => {
-      const esPro = u.plan === 'pro' || u.plan_vitalicio;
-      if(fPlan === 'pro' && !esPro) return false;
-      if(fPlan === 'free' && esPro) return false;
-      if(!q) return true;
-      return (u.email||'').toLowerCase().includes(q) || (u.nombre||'').toLowerCase().includes(q) || (u.apellido||'').toLowerCase().includes(q);
-    });
-    if(!clientes.length){ el.innerHTML = '<div class="empty">Sin clientes encontrados.</div>'; return; }
-    el.innerHTML = clientes.map(u => {
-      const esPro = u.plan === 'pro' || u.plan_vitalicio;
-      const planBadge = u.plan_vitalicio ? '<span class="badge g">PRO VITALICIO</span>' : (esPro ? `<span class="badge g">PRO${u.plan_vence_el?' · hasta '+new Date(u.plan_vence_el).toLocaleDateString('es-MX'):''}</span>` : '<span class="badge b">FREE</span>');
-      const activo = u.activo !== false;
-      const fCrea = u.created_at ? new Date(u.created_at).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' }) : '—';
-      const sesiones = u.total_sesiones || 0;
-      const ultAct = _fmtHace(u.ultima_actividad);
-      return `<div class="adm-row-card">
-        <div style="flex:1;min-width:230px">
-          <div style="font-size:13.5px;font-weight:700">${(u.nombre||'')+' '+(u.apellido||'')} ${planBadge} ${activo?'':'<span class="badge r">SUSPENDIDO</span>'}</div>
-          <div style="font-size:11.5px;color:var(--text2);margin-top:2px">${u.email||'—'}${u.telefono?' · Tel: '+u.telefono:''}</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:4px;display:flex;gap:12px;flex-wrap:wrap">
-            <span>Registro: <strong style="color:var(--text2)">${fCrea}</strong></span>
-            <span>Último uso: <strong style="color:var(--text2)">${ultAct}</strong></span>
-            <span>Sesiones: <strong style="color:var(--text2)">${sesiones}</strong></span>
-          </div>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" class="btn btn-g btn-sm" onclick="admSetPlan('${u.id}','free',false)">Free</button>
-          <button type="button" class="btn btn-success btn-sm" onclick="admSetPlan('${u.id}','pro',false)">Pro 30d</button>
-          <button type="button" class="btn btn-p btn-sm" onclick="admSetPlan('${u.id}','pro',true)">Pro Vitalicio</button>
-          <button type="button" class="btn btn-g btn-sm" onclick="admEnviarResetPass('${(u.email||'').replace(/'/g,'')}')">Reset Pass</button>
-          <button type="button" class="btn btn-danger btn-sm" onclick="admToggleActivo('${u.id}',${!activo})">${activo?'Suspender':'Reactivar'}</button>
-        </div>
-      </div>`;
-    }).join('');
-  };
-  window.admSetPlan = async function(uid, plan, vitalicio){
-    const payload = { plan, plan_vitalicio: !!vitalicio, plan_vence_el: null };
-    if(plan === 'pro' && !vitalicio){ const d = new Date(); d.setDate(d.getDate() + 30); payload.plan_vence_el = d.toISOString(); }
-    const { error } = await supa.from('perfiles').update(payload).eq('id', uid);
-    if(error){ alert('Error: ' + error.message); return; }
-    await admCargarTodo();
-  };
-  window.admToggleActivo = async function(uid, nuevoEstado){ const { error } = await supa.from('perfiles').update({ activo: nuevoEstado }).eq('id', uid); if(error) alert(error.message); else await admCargarTodo(); };
-  window.admEnviarResetPass = async function(email){ if(email && confirm(`¿Enviar correo de restablecimiento a ${email}?`)){ const { error } = await supa.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin }); alert(error ? error.message : '✅ Enviado a ' + email); } };
+    const tbody = id('adm-clientes-tbody'); if(!tbody) return;
+    const clientes = _admPerfiles.filter(u => u.rol === 'user');
+    const ahora = Date.now(), d7 = 7 * 86400000;
 
-  // ── 4. EQUIPO / ADMINS ──────────────────────────────────
-  function admRenderEquipo(){
-    const el = id('adm-equipo-list'); if(!el) return;
-    const equipo = _admPerfiles.filter(u => u.rol === 'superadmin' || u.rol === 'admin');
-    el.innerHTML = equipo.map(u => {
-      const esSup = u.rol === 'superadmin';
-      const fCrea = u.created_at ? new Date(u.created_at).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' }) : '—';
-      return `<div class="adm-row-card"><div><div style="font-size:13px;font-weight:700">${(u.nombre||'')+' '+(u.apellido||'')} <span class="badge ${esSup?'a':'p'}">${u.rol.toUpperCase()}</span> <span class="badge g">PRO VITALICIO</span></div><div style="font-size:11.5px;color:var(--text2)">${u.email||'—'} · Alta: ${fCrea}</div></div><div>${(!esSup && _esSuperadmin()) ? `<button type="button" class="btn btn-danger btn-sm" onclick="admQuitarAdmin('${u.id}')">Quitar Admin</button>` : '<span style="font-size:11px;color:var(--text3)">Protegido</span>'}</div></div>`;
+    // Conteos superiores
+    const nPaga = clientes.filter(u => _tipoPlan(u) === 'pago').length;
+    const nCort = clientes.filter(u => _tipoPlan(u) === 'cortesia').length;
+    const nFree = clientes.filter(u => _tipoPlan(u) === 'free').length;
+    const nVence7 = clientes.filter(u => {
+      const d = _diasParaVencer(u.plan_vence_el);
+      return d !== null && d >= 0 && d <= 7 && u.plan === 'pro' && !u.plan_vitalicio;
+    }).length;
+    if(id('adm-u-tot')) id('adm-u-tot').textContent = String(clientes.length);
+    if(id('adm-u-paga')) id('adm-u-paga').textContent = String(nPaga);
+    if(id('adm-u-cort')) id('adm-u-cort').textContent = String(nCort);
+    if(id('adm-u-vence')) id('adm-u-vence').textContent = String(nVence7);
+    if(id('adm-u-free')) id('adm-u-free').textContent = String(nFree);
+
+    const q = (id('adm-usr-search')?.value || '').trim().toLowerCase();
+    const filtrados = clientes.filter(u => {
+      const t = _tipoPlan(u);
+      const dv = _diasParaVencer(u.plan_vence_el);
+      const activo = u.activo !== false;
+      if(_usrFilter === 'pro_paga' && t !== 'pago') return false;
+      if(_usrFilter === 'cortesia' && t !== 'cortesia') return false;
+      if(_usrFilter === 'vitalicio' && t !== 'vitalicio') return false;
+      if(_usrFilter === 'free' && t !== 'free') return false;
+      if(_usrFilter === 'suspendido' && activo) return false;
+      if(_usrFilter === 'vence_hoy' && !(dv === 0 && u.plan === 'pro' && !u.plan_vitalicio)) return false;
+      if(_usrFilter === 'vence_semana' && !(dv !== null && dv >= 0 && dv <= 7 && u.plan === 'pro' && !u.plan_vitalicio)) return false;
+      if(_usrFilter === 'renovados' && !(u.plan_renovado_el && (ahora - new Date(u.plan_renovado_el).getTime()) <= d7)) return false;
+      if(!q) return true;
+      return (u.email||'').toLowerCase().includes(q) || (u.nombre||'').toLowerCase().includes(q) || (u.apellido||'').toLowerCase().includes(q) || (u.telefono||'').toLowerCase().includes(q);
+    });
+
+    if(!filtrados.length){
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:24px">No hay clientes que coincidan con este filtro.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtrados.map(u => {
+      const pi = getPlanBadgeInfo(u);
+      const activo = u.activo !== false;
+      const fCrea = (u.creado_en || u.created_at) ? new Date(u.creado_en || u.created_at).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' }) : '—';
+      let venceTxt = '—';
+      if(pi.tipo === 'vitalicio') venceTxt = '<span style="color:var(--amber)">Sin caducidad</span>';
+      else if(u.plan_vence_el){
+        const dv = _diasParaVencer(u.plan_vence_el);
+        const fStr = new Date(u.plan_vence_el).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' });
+        const col = dv <= 0 ? 'var(--red)' : (dv <= 7 ? 'var(--amber)' : 'var(--text2)');
+        venceTxt = `<span style="color:${col}">${fStr}${dv===0?' (Hoy)':(dv>0&&dv<=7?` (${dv}d)`:'')}</span>`;
+      }
+      return `<tr>
+        <td>
+          <div style="font-weight:700;color:var(--text)">${((u.nombre||'')+' '+(u.apellido||'')).trim() || 'Sin nombre'} ${activo?'':'<span class="badge r">SUSPENDIDO</span>'}</div>
+          <div style="font-size:11px;color:var(--text3)">${u.email||'—'}${u.telefono?' · '+u.telefono:''}</div>
+        </td>
+        <td><span class="${pi.cls}">${pi.lbl}</span></td>
+        <td style="font-size:12px">${venceTxt}</td>
+        <td style="font-size:12px;color:var(--text2)">${fCrea}</td>
+        <td>
+          <div style="font-size:12px;color:var(--text)">${_fmtHace(u.ultima_actividad)}</div>
+          <div style="font-size:10.5px;color:var(--text3)">${u.total_sesiones||0} sesiones</div>
+        </td>
+        <td style="text-align:right"><button type="button" class="btn btn-g btn-sm" onclick="admAbrirModalUsuario('${u.id}')">Gestionar</button></td>
+      </tr>`;
     }).join('');
-  }
+  };
+
+  window.admAbrirModalUsuario = function(uid){
+    const u = _admPerfiles.find(x => x.id === uid); if(!u) return;
+    _modalUserId = uid;
+    const pi = getPlanBadgeInfo(u);
+    if(id('adm-mu-name')) id('adm-mu-name').innerHTML = `${((u.nombre||'')+' '+(u.apellido||'')).trim() || u.email} <span class="${pi.cls}" style="margin-left:6px">${pi.lbl}</span>`;
+    if(id('adm-mu-sub')) id('adm-mu-sub').textContent = u.email || '';
+    const btnSusp = id('adm-mu-btn-susp');
+    if(btnSusp) btnSusp.textContent = (u.activo !== false) ? 'Suspender cuenta' : 'Reactivar cuenta';
+    openModal('m-adm-user');
+  };
+
+  window.admAplicarCortesia = async function(){
+    if(!_modalUserId) return;
+    const dur = id('adm-mu-cort-dur')?.value || '1m';
+    const d = new Date();
+    if(dur === '7d') d.setDate(d.getDate() + 7);
+    else if(dur === '15d') d.setDate(d.getDate() + 15);
+    else if(dur === '1m') d.setMonth(d.getMonth() + 1);
+    else if(dur === '2m') d.setMonth(d.getMonth() + 2);
+    else if(dur === '3m') d.setMonth(d.getMonth() + 3);
+    else if(dur === '6m') d.setMonth(d.getMonth() + 6);
+    else if(dur === '1y') d.setFullYear(d.getFullYear() + 1);
+    const { error } = await supa.from('perfiles').update({
+      plan: 'pro', plan_origen: 'cortesia', plan_vitalicio: false,
+      plan_vence_el: d.toISOString(), plan_renovado_el: new Date().toISOString()
+    }).eq('id', _modalUserId);
+    if(error){ alert('Error: ' + error.message); return; }
+    closeModal('m-adm-user'); await admCargarTodo();
+  };
+
+  window.admAplicarPlanModal = async function(modo){
+    if(!_modalUserId) return;
+    let payload = {};
+    if(modo === 'free'){
+      payload = { plan: 'free', plan_origen: 'free', plan_vitalicio: false, plan_vence_el: null };
+    } else if(modo === 'pro_paga'){
+      const d = new Date(); d.setDate(d.getDate() + 30);
+      payload = { plan: 'pro', plan_origen: 'pago', plan_vitalicio: false, plan_vence_el: d.toISOString(), plan_renovado_el: new Date().toISOString() };
+    } else {
+      payload = { plan: 'pro', plan_origen: 'vitalicio', plan_vitalicio: true, plan_vence_el: null, plan_renovado_el: new Date().toISOString() };
+    }
+    const { error } = await supa.from('perfiles').update(payload).eq('id', _modalUserId);
+    if(error){ alert('Error: ' + error.message); return; }
+    closeModal('m-adm-user'); await admCargarTodo();
+  };
+
+  window.admResetPassModal = async function(){
+    const u = _admPerfiles.find(x => x.id === _modalUserId);
+    if(!u || !u.email) return;
+    if(!confirm(`¿Enviar correo de restablecimiento de contraseña a ${u.email}?`)) return;
+    const { error } = await supa.auth.resetPasswordForEmail(u.email, { redirectTo: window.location.origin });
+    alert(error ? 'Error: ' + error.message : '✅ Correo de restablecimiento enviado a ' + u.email);
+  };
+
+  window.admToggleActivoModal = async function(){
+    const u = _admPerfiles.find(x => x.id === _modalUserId); if(!u) return;
+    const nuevo = !(u.activo !== false);
+    const { error } = await supa.from('perfiles').update({ activo: nuevo }).eq('id', u.id);
+    if(error){ alert('Error: ' + error.message); return; }
+    closeModal('m-adm-user'); await admCargarTodo();
+  };
+
+  // ── 4. EQUIPO DE ADMINISTRACIÓN (2 CONTENEDORES) ────────
+  window.admSetEqFilter = function(f){
+    _eqFilter = f;
+    document.querySelectorAll('#adm-eq-chips .adm-chip').forEach(b => b.classList.toggle('on', b.dataset.ef === f));
+    admRenderEquipo();
+  };
+
+  window.admAbrirModalNuevoAdmin = function(){
+    if(!_esSuperadmin()) return;
+    if(id('adm-promote-email')) id('adm-promote-email').value = '';
+    openModal('m-adm-add-admin');
+  };
+
+  window.admRenderEquipo = function(){
+    const supBox = id('adm-superadmin-box');
+    const eqList = id('adm-equipo-list');
+    const superadmins = _admPerfiles.filter(u => u.rol === 'superadmin');
+    const admins = _admPerfiles.filter(u => u.rol === 'admin');
+
+    if(supBox){
+      if(!superadmins.length){
+        supBox.innerHTML = '<div style="font-size:12px;color:var(--text3)">No detectado.</div>';
+      } else {
+        supBox.innerHTML = superadmins.map(u => {
+          const fCrea = (u.creado_en || u.created_at) ? new Date(u.creado_en || u.created_at).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' }) : '—';
+          return `<div style="display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#F59E0B,#D97706);display:flex;align-items:center;justify-content:center;color:#1E1302;font-weight:800;font-size:16px">${((u.nombre||u.email||'S')[0]).toUpperCase()}</div>
+              <div style="min-width:0">
+                <div style="font-size:14px;font-weight:800;color:var(--text)">${((u.nombre||'')+' '+(u.apellido||'')).trim() || 'Superadmin'}</div>
+                <div style="font-size:11.5px;color:var(--text2);word-break:break-all">${u.email||'—'}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px">
+              <span class="plan-pill pill-vitalicio">♛ SUPERADMIN</span>
+              <span class="plan-pill pill-vitalicio">PRO VITALICIO</span>
+            </div>
+            <div style="font-size:11px;color:var(--text3);border-top:1px solid rgba(251,191,36,.2);padding-top:8px;line-height:1.45">
+              Cuenta propietaria protegida en servidor. Ningún administrador puede editarla, suspenderla ni quitarle permisos.<br>Alta: <strong>${fCrea}</strong>
+            </div>
+          </div>`;
+        }).join('');
+      }
+    }
+
+    if(eqList){
+      const q = (id('adm-eq-search')?.value || '').trim().toLowerCase();
+      const filt = admins.filter(u => {
+        const act = u.activo !== false;
+        if(_eqFilter === 'activos' && !act) return false;
+        if(_eqFilter === 'suspendidos' && act) return false;
+        if(!q) return true;
+        return (u.email||'').toLowerCase().includes(q) || (u.nombre||'').toLowerCase().includes(q);
+      });
+      if(!filt.length){
+        eqList.innerHTML = '<div class="empty" style="padding:20px">No hay administradores colaboradores registrados aún.</div>';
+      } else {
+        eqList.innerHTML = filt.map(u => {
+          const act = u.activo !== false;
+          const fCrea = (u.creado_en || u.created_at) ? new Date(u.creado_en || u.created_at).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' }) : '—';
+          return `<div class="adm-row-card">
+            <div>
+              <div style="font-size:13px;font-weight:700">${((u.nombre||'')+' '+(u.apellido||'')).trim() || u.email} <span class="badge p">ADMIN</span> <span class="plan-pill pill-vitalicio">♛ VITALICIO</span> ${act?'':'<span class="badge r">SUSPENDIDO</span>'}</div>
+              <div style="font-size:11.5px;color:var(--text2);margin-top:2px">${u.email||'—'} · Alta: ${fCrea}</div>
+            </div>
+            <div style="display:flex;gap:6px">
+              ${_esSuperadmin() ? `<button type="button" class="btn btn-g btn-sm" onclick="admToggleAdminActivo('${u.id}',${!act})">${act?'Suspender':'Reactivar'}</button><button type="button" class="btn btn-danger btn-sm" onclick="admQuitarAdmin('${u.id}')">Quitar Admin</button>` : '<span style="font-size:11px;color:var(--text3)">Solo lectura</span>'}
+            </div>
+          </div>`;
+        }).join('');
+      }
+    }
+  };
+
   window.admPromoverAdmin = async function(){
     if(!_esSuperadmin()) return;
     const email = (id('adm-promote-email')?.value || '').trim().toLowerCase();
     const target = _admPerfiles.find(u => (u.email||'').toLowerCase() === email);
-    if(!target){ alert('Ese usuario aún no está registrado en Woltrol.'); return; }
-    const { error } = await supa.from('perfiles').update({ rol: 'admin', plan: 'pro', plan_vitalicio: true }).eq('id', target.id);
+    if(!target){ alert('Ese correo aún no está registrado en Woltrol.'); return; }
+    if(target.rol === 'superadmin'){ alert('Esa cuenta ya es Superadmin.'); return; }
+    const { error } = await supa.from('perfiles').update({ rol: 'admin', plan: 'pro', plan_origen: 'vitalicio', plan_vitalicio: true, plan_vence_el: null }).eq('id', target.id);
     if(error){ alert(error.message); return; }
-    id('adm-promote-email').value = ''; await admCargarTodo(); alert('✅ Promovido a Admin.');
+    closeModal('m-adm-add-admin'); await admCargarTodo();
   };
-  window.admQuitarAdmin = async function(uid){ if(_esSuperadmin() && confirm('¿Quitar permisos de Admin?')){ await supa.from('perfiles').update({ rol: 'user', plan: 'free', plan_vitalicio: false }).eq('id', uid); await admCargarTodo(); } };
+  window.admToggleAdminActivo = async function(uid, nuevo){ if(_esSuperadmin()){ await supa.from('perfiles').update({ activo: nuevo }).eq('id', uid); await admCargarTodo(); } };
+  window.admQuitarAdmin = async function(uid){ if(_esSuperadmin() && confirm('¿Quitar permisos de Admin y pasarlo a cliente Free?')){ await supa.from('perfiles').update({ rol: 'user', plan: 'free', plan_origen: 'free', plan_vitalicio: false }).eq('id', uid); await admCargarTodo(); } };
 
-  // ── 5. PRECIOS (LECTURA + EDITAR) Y PROMOS (MODAL) ─────
+  // ── 5. PRECIOS Y PROMOCIONES (3 BLOQUES CLAROS) ─────────
   window.admToggleEditPrecios = function(editar){
     if(id('adm-precios-view')) id('adm-precios-view').style.display = editar ? 'none' : 'grid';
     if(id('adm-precios-edit')) id('adm-precios-edit').style.display = editar ? 'block' : 'none';
@@ -381,31 +550,43 @@
 
   window.admSetVigenciaRapida = function(preset){
     const inp = id('adm-pr-vig'); if(!inp) return;
-    if(preset === 'none'){ inp.value = ''; return; }
+    if(preset === 'none'){ inp.value = ''; admUpdatePromoPreview(); return; }
     const d = new Date();
     if(preset === '7d') d.setDate(d.getDate() + 7);
     else if(preset === '30d') d.setMonth(d.getMonth() + 1);
     else if(preset === '3m') d.setMonth(d.getMonth() + 3);
-    // 'hoy' mantiene fecha de hoy
-    const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), day = String(d.getDate()).padStart(2,'0');
-    inp.value = `${y}-${m}-${day}`;
+    inp.value = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    admUpdatePromoPreview();
   };
 
   window.admSetPromoTipo = function(tipo){
-    setSeg('adm-pr-tipo', tipo);
-    const lbl = id('adm-pr-val-lbl'), inp = id('adm-pr-valor'), durWrap = id('adm-pr-dur-wrap');
+    if(id('adm-pr-tipo')) id('adm-pr-tipo').value = tipo;
+    document.querySelectorAll('#adm-pr-tipo-seg .adm-ptype').forEach(b => b.classList.toggle('on', b.dataset.val === tipo));
+    const lbl = id('adm-pr-val-lbl'), inp = id('adm-pr-valor'), durWrap = id('adm-pr-dur-wrap'), durLbl = id('adm-pr-dur-lbl');
+    const unitWrap = id('adm-pr-unit-wrap'), condWrap = id('adm-pr-cond-wrap');
+
+    if(unitWrap) unitWrap.style.display = 'none';
+    if(condWrap) condWrap.style.display = 'none';
+    if(durWrap) durWrap.style.display = '';
+
     if(tipo === 'porcentaje'){
       if(lbl) lbl.textContent = 'Porcentaje de descuento (%)';
       if(inp) inp.placeholder = 'Ej. 50';
-      if(durWrap) durWrap.style.display = '';
+      if(durLbl) durLbl.textContent = '¿Durante cuántos meses?';
     } else if(tipo === 'fijo_meses'){
-      if(lbl) lbl.textContent = 'Precio final fijo ($ MXN / mes)';
-      if(inp) inp.placeholder = 'Ej. 29';
-      if(durWrap) durWrap.style.display = '';
+      if(lbl) lbl.textContent = 'Precio por cada mes ($ MXN)';
+      if(inp) inp.placeholder = 'Ej. 10';
+      if(durLbl) durLbl.textContent = '¿Durante cuántos meses?';
+    } else if(tipo === 'paquete_unico'){
+      if(lbl) lbl.textContent = 'Pago único total ($ MXN)';
+      if(inp) inp.placeholder = 'Ej. 10';
+      if(durLbl) durLbl.textContent = 'Meses que cubre este pago';
     } else {
-      if(lbl) lbl.textContent = 'Cantidad de meses gratis';
-      if(inp) inp.placeholder = 'Ej. 1';
+      if(lbl) lbl.textContent = 'Cantidad gratis';
+      if(inp) inp.placeholder = 'Ej. 7 (días) o 1 (mes)';
       if(durWrap) durWrap.style.display = 'none';
+      if(unitWrap) unitWrap.style.display = '';
+      if(condWrap) condWrap.style.display = '';
     }
     admUpdatePromoPreview();
   };
@@ -414,24 +595,38 @@
     const tipo = id('adm-pr-tipo')?.value || 'porcentaje';
     const val = parseFloat(id('adm-pr-valor')?.value) || 0;
     const dur = parseInt(id('adm-pr-dur')?.value) || 1;
+    const unit = id('adm-pr-unit')?.value || 'meses';
+    const cond = id('adm-pr-cond')?.value || 'regalo_directo';
+    const aud = id('adm-pr-audiencia')?.value || 'todos_free';
+    const vig = id('adm-pr-vig')?.value || '';
     const prev = id('adm-pr-preview'); if(!prev) return;
     if(val <= 0){ prev.style.display = 'none'; return; }
+
     const baseMes = parseFloat(_admPrecios.precio_mensual || 49);
-    prev.style.display = 'block';
+    const audTxt = aud === 'todos_free' ? 'los usuarios FREE' : (aud === 'todos_pro' ? 'los usuarios PRO' : (aud === 'todos_clientes' ? 'todos los clientes' : 'los usuarios seleccionados'));
+    const vigTxt = vig ? `hasta el <strong>${vig.split('-').reverse().join('/')}</strong>` : '<strong>sin fecha límite</strong>';
+    let benTxt = '';
     if(tipo === 'porcentaje'){
-      const finalP = Math.max(0, baseMes * (1 - val / 100));
-      prev.innerHTML = `El usuario pagará <strong>${mxn(finalP)}/mes</strong> (${val}% OFF sobre ${mxn(baseMes)}) durante ${dur} mes(es).`;
+      const pFin = Math.max(0, baseMes * (1 - val / 100));
+      benTxt = `<strong>${val}% OFF</strong> (pagarán ${mxn(pFin)}/mes durante ${dur} mes/es)`;
     } else if(tipo === 'fijo_meses'){
-      prev.innerHTML = `El usuario pagará exactamente <strong>${mxn(val)}/mes</strong> (en lugar de ${mxn(baseMes)}) durante ${dur} mes(es).`;
+      benTxt = `<strong>${mxn(val)} cada mes</strong> durante ${dur} mes(es)`;
+    } else if(tipo === 'paquete_unico'){
+      benTxt = `<strong>un solo pago de ${mxn(val)}</strong> que cubre ${dur} mes(es) completos de Pro`;
     } else {
-      prev.innerHTML = `El usuario recibirá <strong>${val} mes(es) gratis</strong> de Woltrol Pro.`;
+      const uTxt = unit === 'dias' ? (val === 1 ? 'día' : 'días') : (val === 1 ? 'mes' : 'meses');
+      const cTxt = cond === 'regalo_directo' ? 'regalo directo sin tarjeta' : 'gratis al suscribirse con tarjeta';
+      benTxt = `<strong>${val} ${uTxt} gratis</strong> de Pro (${cTxt})`;
     }
+    prev.style.display = 'block';
+    prev.innerHTML = `<strong>Resumen:</strong> ${audTxt.charAt(0).toUpperCase() + audTxt.slice(1)} tendrán ${vigTxt} para reclamar ${benTxt}.`;
   };
 
   window.admOnAudienciaChange = function(){
     const aud = id('adm-pr-audiencia')?.value || 'todos_free';
     if(id('adm-pr-users-wrap')) id('adm-pr-users-wrap').style.display = (aud === 'especificos') ? 'block' : 'none';
     if(aud === 'especificos') admRenderPromoUserPicker();
+    admUpdatePromoPreview();
   };
 
   window.admRenderPromoUserPicker = function(){
@@ -441,31 +636,34 @@
     if(!clientes.length){ box.innerHTML = '<div style="font-size:11.5px;color:var(--text3)">No hay clientes registrados.</div>'; return; }
     box.innerHTML = clientes.map(u => {
       const chk = _promoSelectedIds.has(u.id) ? 'checked' : '';
-      return `<label class="cfg-check" style="padding:5px 8px;font-size:11.5px"><input type="checkbox" ${chk} onchange="admTogglePromoUser('${u.id}',this.checked)"><span><strong>${u.nombre||u.email}</strong> <span style="color:var(--text3)">(${u.email}) · ${(u.plan||'free').toUpperCase()}</span></span></label>`;
+      return `<label class="cfg-check" style="padding:5px 8px;font-size:11.5px"><input type="checkbox" ${chk} onchange="admTogglePromoUser('${u.id}',this.checked)"><span><strong>${u.nombre||u.email}</strong> <span style="color:var(--text3)">(${u.email})</span></span></label>`;
     }).join('');
   };
   window.admTogglePromoUser = function(uid, checked){ if(checked) _promoSelectedIds.add(uid); else _promoSelectedIds.delete(uid); };
 
   function _audLabel(pr){
     const a = pr.audiencia || 'todos_free';
-    if(a === 'todos_free') return 'Todos los FREE';
+    if(a === 'todos_free') return 'Solo FREE';
     if(a === 'todos_pro') return 'Solo PRO';
     if(a === 'todos_clientes') return 'Todos los clientes';
-    if(a === 'especificos') return `${Array.isArray(pr.usuarios_objetivo) ? pr.usuarios_objetivo.length : 0} usuario(s) específico(s)`;
+    if(a === 'especificos') return `${Array.isArray(pr.usuarios_objetivo) ? pr.usuarios_objetivo.length : 0} usuario(s)`;
     return a;
   }
   function _descLabel(pr){
-    if(pr.tipo === 'porcentaje') return `${pr.valor}% OFF (${pr.duracion_meses} mes/es)`;
-    if(pr.tipo === 'fijo_meses') return `Precio final ${mxn(pr.valor)}/mes (${pr.duracion_meses} mes/es)`;
-    if(pr.tipo === 'meses_gratis') return `${pr.valor} mes(es) gratis`;
+    if(pr.tipo === 'porcentaje') return `${pr.valor}% OFF durante ${pr.duracion_meses} mes(es)`;
+    if(pr.tipo === 'fijo_meses') return `${mxn(pr.valor)} cada mes × ${pr.duracion_meses} mes(es)`;
+    if(pr.tipo === 'paquete_unico') return `Pago único ${mxn(pr.valor)} por ${pr.duracion_meses} mes(es)`;
+    if(pr.tipo === 'meses_gratis'){
+      const u = (pr.unidad_gratis === 'dias') ? 'día(s)' : 'mes(es)';
+      const c = (pr.condicion_gratis === 'al_suscribirse') ? 'al suscribirse' : 'regalo directo';
+      return `${pr.valor} ${u} gratis (${c})`;
+    }
     return `${pr.tipo}: ${pr.valor}`;
   }
 
   function admRenderPreciosYPromos(){
-    const pm = parseFloat(_admPrecios.precio_mensual || 49);
-    const pa = parseFloat(_admPrecios.precio_anual || 449);
+    const pm = parseFloat(_admPrecios.precio_mensual || 49), pa = parseFloat(_admPrecios.precio_anual || 449);
     const doce = pm * 12, ahorro = Math.max(0, doce - pa), pct = doce > 0 ? Math.round((ahorro / doce) * 100) : 0;
-
     if(id('adm-pv-mes')) id('adm-pv-mes').textContent = mxn(pm);
     if(id('adm-pv-anio')) id('adm-pv-anio').textContent = mxn(pa);
     if(id('adm-pv-ahorro')) id('adm-pv-ahorro').textContent = `Ahorras ${mxn(ahorro)} (${pct}% OFF vs mensual)`;
@@ -479,10 +677,10 @@
     list.innerHTML = _admPromos.map(pr => {
       const caducada = pr.vigencia_hasta && new Date(pr.vigencia_hasta) < ahora;
       return `<div class="adm-row-card">
-        <div style="flex:1;min-width:200px">
+        <div style="flex:1;min-width:210px">
           <div style="font-size:13px;font-weight:700">${pr.titulo} ${caducada?'<span class="badge r">CADUCADA</span>':(pr.activo?'<span class="badge g">ACTIVA</span>':'<span class="badge a">PAUSADA</span>')}</div>
-          <div style="font-size:11.5px;color:var(--text2);margin-top:2px">${_descLabel(pr)} · Para: <strong>${_audLabel(pr)}</strong>${pr.vigencia_hasta?' · Vigente hasta: '+new Date(pr.vigencia_hasta).toLocaleDateString('es-MX'):' · Sin caducidad'}</div>
-          ${pr.mostrar_banner?`<div style="font-size:11px;color:var(--blue);margin-top:2px">Banner: "${pr.texto_banner||pr.titulo}"</div>`:''}
+          <div style="font-size:11.5px;color:var(--text2);margin-top:2px">${_descLabel(pr)} · Para: <strong>${_audLabel(pr)}</strong>${pr.vigencia_hasta?' · Reclamar hasta: '+new Date(pr.vigencia_hasta).toLocaleDateString('es-MX'):' · Sin fecha límite'}</div>
+          ${pr.mostrar_banner?`<div style="font-size:11px;color:var(--blue);margin-top:2px">Banner: "${pr.texto_banner||_descLabel(pr)}"</div>`:''}
         </div>
         <div style="display:flex;gap:6px">
           <button type="button" class="btn btn-g btn-sm" onclick="admTogglePromo(${pr.id},${!pr.activo})">${pr.activo?'Pausar':'Activar'}</button>
@@ -505,6 +703,8 @@
     const tipo = id('adm-pr-tipo')?.value || 'porcentaje';
     const valor = parseFloat(id('adm-pr-valor')?.value) || 0;
     const duracion_meses = tipo === 'meses_gratis' ? Math.max(1, Math.round(valor)) : (parseInt(id('adm-pr-dur')?.value) || 1);
+    const unidad_gratis = tipo === 'meses_gratis' ? (id('adm-pr-unit')?.value || 'meses') : null;
+    const condicion_gratis = tipo === 'meses_gratis' ? (id('adm-pr-cond')?.value || 'regalo_directo') : null;
     const audiencia = id('adm-pr-audiencia')?.value || 'todos_free';
     const usuarios_objetivo = audiencia === 'especificos' ? Array.from(_promoSelectedIds) : [];
     const vigRaw = id('adm-pr-vig')?.value || '';
@@ -518,7 +718,8 @@
 
     const { error } = await supa.from('admin_promociones').insert({
       codigo: null, titulo, tipo, valor, duracion_meses,
-      audiencia, usuarios_objetivo, vigencia_hasta, mostrar_banner, texto_banner, activo: true
+      unidad_gratis, condicion_gratis, audiencia, usuarios_objetivo,
+      vigencia_hasta, mostrar_banner, texto_banner, activo: true
     });
     if(error){ alert('Error: ' + error.message); return; }
     closeModal('m-adm-promo');
@@ -589,7 +790,7 @@
       const { data } = await supa.from('admin_promociones').select('*').eq('activo', true).order('creado_en', { ascending: false }).limit(10);
       const mias = (data || []).filter(_promoAplicaAUsuario);
       if(!mias.length){ box.innerHTML = '<div style="font-size:12px;color:var(--text3)">No tienes ofertas activas en este momento.</div>'; return; }
-      box.innerHTML = mias.map(pr => `<div class="adm-row-card" style="margin-bottom:6px"><div><div style="font-size:13px;font-weight:700;color:var(--green)">${pr.titulo}</div><div style="font-size:11.5px;color:var(--text2)">${_descLabel(pr)}${pr.vigencia_hasta?' · Válida hasta '+new Date(pr.vigencia_hasta).toLocaleDateString('es-MX'):''}</div></div><button type="button" class="btn btn-p btn-sm" onclick="alert('Esta oferta se aplicará automáticamente al pagar en la Fase 4 (Mercado Pago).')">Aceptar oferta</button></div>`).join('');
+      box.innerHTML = mias.map(pr => `<div class="adm-row-card" style="margin-bottom:6px"><div><div style="font-size:13px;font-weight:700;color:var(--green)">${pr.titulo}</div><div style="font-size:11.5px;color:var(--text2)">${_descLabel(pr)}${pr.vigencia_hasta?' · Válida hasta '+new Date(pr.vigencia_hasta).toLocaleDateString('es-MX'):''}</div></div><button type="button" class="btn btn-p btn-sm" onclick="alert('Esta oferta se aplicará automáticamente al aceptar/pagar en la Fase 4 (Mercado Pago).')">Aceptar oferta</button></div>`).join('');
     } catch(_){}
   };
 

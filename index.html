@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="img/woltrol-wolf.png">
 <link rel="apple-touch-icon" sizes="180x180" href="img/woltrol-apple-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/main.css?v=7.2">
+<link rel="stylesheet" href="css/main.css?v=7.3">
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
@@ -849,7 +849,7 @@
 </div><!-- end .desktop-wrapper -->
 </div><!-- end #app-wrapper -->
 
-<!-- ══ MODO ADMIN (FASE 3 v7.2: DASHBOARD ANALÍTICO + GASTOS APARTE + PRECIOS/PROMOS PRO) ══ -->
+<!-- ══ MODO ADMIN (FASE 3 v7.3: PANEL PROFESIONAL COMPLETO) ══ -->
 <div id="admin-mode-wrapper" style="display:none">
   <div class="adm-layout">
     <!-- SIDEBAR IZQUIERDO (PC >= 1080px) -->
@@ -911,7 +911,7 @@
           <button type="button" class="btn btn-g btn-sm" onclick="admRefrescar()">Actualizar datos</button>
         </div>
 
-        <!-- ══ TAB 1: DASHBOARD ANALÍTICO (GRÁFICAS + FRECUENCIA + SECCIONES) ══ -->
+        <!-- ══ TAB 1: DASHBOARD ANALÍTICO ══ -->
         <div class="adm-pane on" id="apane-resumen">
           <div class="adm-kpis">
             <div class="adm-kpi"><div class="adm-kpi-l">Total Clientes</div><div class="adm-kpi-v a" id="adm-kpi-usr">0</div><div class="adm-kpi-s" id="adm-kpi-usr-sub">0 Free · 0 Pro</div></div>
@@ -921,9 +921,8 @@
           </div>
 
           <div class="adm-grid-2" style="margin-bottom:14px">
-            <!-- Gráfica de Pastel (Donut): Distribución Free vs Pro -->
             <div class="card" style="margin-bottom:0">
-              <div class="card-hdr"><span>Distribución de Planes (Free vs Pro)</span></div>
+              <div class="card-hdr"><span>Distribución de Planes</span></div>
               <div class="adm-donut-wrap">
                 <div class="adm-donut" id="adm-donut-plans">
                   <div class="adm-donut-hole">
@@ -935,14 +934,12 @@
               </div>
             </div>
 
-            <!-- Gráfica de Barras: Frecuencia / Retención de Usuarios -->
             <div class="card" style="margin-bottom:0">
               <div class="card-hdr"><span>Frecuencia de Uso (Última apertura)</span></div>
               <div id="adm-freq-bars" class="adm-bars-list"></div>
             </div>
           </div>
 
-          <!-- Gráfica de Barras: Secciones más consumidas -->
           <div class="card">
             <div class="card-hdr">
               <span>Secciones más usadas de la app</span>
@@ -952,11 +949,11 @@
           </div>
         </div>
 
-        <!-- ══ TAB 2: GASTOS PROPIOS Y VENTAS (PESTAÑA APARTE) ══ -->
+        <!-- ══ TAB 2: GASTOS PROPIOS Y VENTAS ══ -->
         <div class="adm-pane" id="apane-finanzas" style="display:none">
-          <div class="adm-kpis" style="grid-template-columns:repeat(3,1fr)">
+          <div class="adm-kpis adm-kpis-3">
             <div class="adm-kpi"><div class="adm-kpi-l">Ingresos del Mes</div><div class="adm-kpi-v g" id="adm-fin-ing">$0.00</div><div class="adm-kpi-s">Suscripciones aprobadas</div></div>
-            <div class="adm-kpi"><div class="adm-kpi-l">Gastos App / Mes</div><div class="adm-kpi-v r" id="adm-fin-gas">$0.00</div><div class="adm-kpi-s">Mensuales + Anuales ÷ 12</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Gastos App / Mes</div><div class="adm-kpi-v r" id="adm-fin-gas">$0.00</div><div class="adm-kpi-s">Corte mensual estimado</div></div>
             <div class="adm-kpi"><div class="adm-kpi-l">Ganancia Neta Real</div><div class="adm-kpi-v b" id="adm-fin-net">$0.00</div><div class="adm-kpi-s">Margen del mes</div></div>
           </div>
 
@@ -970,9 +967,11 @@
               <div class="frow">
                 <div class="fg"><div class="fl">Frecuencia</div>
                   <select class="fi" id="adm-g-freq">
-                    <option value="mensual">Mensual (100% / mes)</option>
-                    <option value="anual">Anual (prorrateado ÷ 12)</option>
-                    <option value="unico">Gasto único (este mes)</option>
+                    <option value="semanal">Semanal</option>
+                    <option value="quincenal">Quincenal</option>
+                    <option value="mensual" selected>Mensual</option>
+                    <option value="anual">Anual</option>
+                    <option value="unico">Pago único</option>
                   </select>
                 </div>
                 <div class="fg" style="justify-content:flex-end">
@@ -989,49 +988,92 @@
           </div>
         </div>
 
-        <!-- ══ TAB 3: USUARIOS (CON FECHA DE CREACIÓN, ACTIVIDAD Y SESIONES) ══ -->
+        <!-- ══ TAB 3: USUARIOS (CONTEOS + SUPER FILTROS + TABLA COMPLETA) ══ -->
         <div class="adm-pane" id="apane-usuarios" style="display:none">
+          <div class="adm-kpis adm-kpis-5">
+            <div class="adm-kpi"><div class="adm-kpi-l">Total Clientes</div><div class="adm-kpi-v" id="adm-u-tot">0</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Pro de Paga</div><div class="adm-kpi-v b" id="adm-u-paga">0</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Cortesías</div><div class="adm-kpi-v a" id="adm-u-cort">0</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Por Vencer (7d)</div><div class="adm-kpi-v r" id="adm-u-vence">0</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Plan Free</div><div class="adm-kpi-v" style="color:var(--text2)" id="adm-u-free">0</div></div>
+          </div>
+
           <div class="card">
-            <div class="card-hdr" style="flex-wrap:wrap;gap:8px">
-              <span>Clientes registrados</span>
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                <select class="fi" id="adm-usr-plan-filter" onchange="admRenderUsuarios()" style="width:auto;padding:6px 10px;font-size:12px">
-                  <option value="todos">Todos los planes</option>
-                  <option value="pro">Solo PRO</option>
-                  <option value="free">Solo FREE</option>
-                </select>
-                <input class="fi" id="adm-usr-search" placeholder="Buscar por correo o nombre..." oninput="admRenderUsuarios()" style="width:220px;padding:6px 10px;font-size:12px">
-              </div>
+            <div class="card-hdr" style="flex-wrap:wrap;gap:10px">
+              <span>Directorio de Clientes</span>
+              <input class="fi" id="adm-usr-search" placeholder="Buscar por nombre, correo o teléfono..." oninput="admRenderUsuarios()" style="max-width:270px;padding:6px 10px;font-size:12px">
             </div>
-            <div id="adm-clientes-list"></div>
+
+            <!-- Super filtros -->
+            <div class="adm-filter-chips" id="adm-usr-chips">
+              <button type="button" class="adm-chip on" data-uf="todos" onclick="admSetUserFilter('todos')">Todos</button>
+              <button type="button" class="adm-chip" data-uf="pro_paga" onclick="admSetUserFilter('pro_paga')">Pro (de paga)</button>
+              <button type="button" class="adm-chip" data-uf="cortesia" onclick="admSetUserFilter('cortesia')">Cortesías</button>
+              <button type="button" class="adm-chip" data-uf="vitalicio" onclick="admSetUserFilter('vitalicio')">Vitalicio</button>
+              <button type="button" class="adm-chip" data-uf="vence_hoy" onclick="admSetUserFilter('vence_hoy')">Vencen hoy</button>
+              <button type="button" class="adm-chip" data-uf="vence_semana" onclick="admSetUserFilter('vence_semana')">Vencen esta semana</button>
+              <button type="button" class="adm-chip" data-uf="renovados" onclick="admSetUserFilter('renovados')">Recién renovados</button>
+              <button type="button" class="adm-chip" data-uf="free" onclick="admSetUserFilter('free')">Free</button>
+              <button type="button" class="adm-chip" data-uf="suspendido" onclick="admSetUserFilter('suspendido')">Suspendidos</button>
+            </div>
+
+            <div class="adm-table-wrap">
+              <table class="adm-table">
+                <thead>
+                  <tr>
+                    <th>Usuario</th>
+                    <th>Plan</th>
+                    <th>Vencimiento</th>
+                    <th>Registro</th>
+                    <th>Actividad</th>
+                    <th style="text-align:right">Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-clientes-tbody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
 
-        <!-- ══ TAB 4: EQUIPO / ADMINS ══ -->
+        <!-- ══ TAB 4: EQUIPO / ADMINS (2 CONTENEDORES: SUPERADMIN INTOCABLE + ADMINS) ══ -->
         <div class="adm-pane" id="apane-equipo" style="display:none">
-          <div class="card">
-            <div class="card-hdr"><span>Equipo de Administración (excluidos de métricas, ventas y promos)</span></div>
-            <div id="adm-add-admin-box" style="display:none;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px">
-              <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:8px">Promover usuario existente a Admin (Pro vitalicio)</div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <input class="fi" id="adm-promote-email" type="email" placeholder="correo@usuario.com" style="flex:1;min-width:200px">
-                <button type="button" class="btn btn-p btn-sm" onclick="admPromoverAdmin()">Hacer Admin</button>
+          <div class="adm-equipo-grid">
+            <!-- Contenedor izquierdo: Propietario / Superadmin -->
+            <div class="card adm-superadmin-card">
+              <div class="card-hdr">
+                <span style="color:#FBBF24">Propietario del Sistema</span>
+                <span class="plan-pill pill-vitalicio">♛ INTOCABLE</span>
               </div>
+              <div id="adm-superadmin-box"></div>
             </div>
-            <div id="adm-equipo-list"></div>
+
+            <!-- Contenedor derecho: Administradores -->
+            <div class="card">
+              <div class="card-hdr" style="flex-wrap:wrap;gap:8px">
+                <span>Administradores</span>
+                <button type="button" id="adm-btn-add-admin" class="btn btn-p btn-sm" style="display:none" onclick="admAbrirModalNuevoAdmin()">+ Agregar Admin</button>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+                <div class="adm-filter-chips" style="margin-bottom:0;flex:1" id="adm-eq-chips">
+                  <button type="button" class="adm-chip on" data-ef="todos" onclick="admSetEqFilter('todos')">Todos</button>
+                  <button type="button" class="adm-chip" data-ef="activos" onclick="admSetEqFilter('activos')">Activos</button>
+                  <button type="button" class="adm-chip" data-ef="suspendidos" onclick="admSetEqFilter('suspendidos')">Suspendidos</button>
+                </div>
+                <input class="fi" id="adm-eq-search" placeholder="Buscar admin..." oninput="admRenderEquipo()" style="max-width:190px;padding:5px 10px;font-size:12px">
+              </div>
+              <div id="adm-equipo-list"></div>
+            </div>
           </div>
         </div>
 
-        <!-- ══ TAB 5: PRECIOS (SOLO LECTURA + EDITAR) Y PROMOCIONES (LISTA + MODAL) ══ -->
+        <!-- ══ TAB 5: PRECIOS Y PROMOCIONES ══ -->
         <div class="adm-pane" id="apane-precios" style="display:none">
-          <!-- Tarjeta de Precios Establecidos -->
           <div class="card">
             <div class="card-hdr">
               <span>Precios Oficiales de Woltrol Pro (MXN)</span>
               <button type="button" class="btn btn-g btn-sm" id="adm-btn-edit-precios" onclick="admToggleEditPrecios(true)">Editar precios</button>
             </div>
 
-            <!-- Vista lectura (por defecto) -->
             <div id="adm-precios-view" class="adm-price-cards">
               <div class="adm-price-box">
                 <div class="adm-price-lbl">Plan Mensual</div>
@@ -1045,7 +1087,6 @@
               </div>
             </div>
 
-            <!-- Vista edición (oculta hasta dar clic en Editar) -->
             <div id="adm-precios-edit" style="display:none">
               <div class="frow">
                 <div class="fg"><div class="fl">Precio Mensual ($ MXN)</div><input class="fi" type="number" id="adm-p-mes" step="0.01" oninput="admCalcAhorroAnual()"></div>
@@ -1059,7 +1100,6 @@
             </div>
           </div>
 
-          <!-- Lista de Promociones + Botón "+ Nueva promoción" que abre modal -->
           <div class="card">
             <div class="card-hdr">
               <span>Promociones y Ofertas Directas</span>
@@ -1114,78 +1154,159 @@
   </div>
 </div>
 
-<!-- MODAL: CREAR NUEVA PROMOCIÓN DIRECTA -->
+<!-- MODAL 1: CREAR NUEVA PROMOCIÓN DIRECTA (3 BLOQUES CLAROS) -->
 <div class="overlay" id="m-adm-promo">
-  <div class="modal" style="max-width:540px">
+  <div class="modal" style="max-width:560px">
     <div class="m-handle"></div>
     <div class="m-title">Nueva Promoción Directa</div>
-    <div style="font-size:11.5px;color:var(--text3);margin-bottom:12px;line-height:1.4">
-      Sin códigos que se puedan compartir. Se asigna directo a los usuarios elegidos y caduca automáticamente.
-    </div>
 
-    <div class="frow"><div class="fg"><div class="fl">Nombre de la oferta</div><input class="fi" id="adm-pr-titulo" placeholder="Ej. Promo 3 meses / Oferta Flash Hoy"></div></div>
+    <div class="frow"><div class="fg"><div class="fl">Nombre de la oferta</div><input class="fi" id="adm-pr-titulo" placeholder="Ej. 3 meses por $10 / Semana Gratis / Bienvenida" oninput="admUpdatePromoPreview()"></div></div>
 
-    <div class="frow"><div class="fg">
-      <div class="fl">¿Cómo aplica el descuento?</div>
+    <!-- BLOQUE 1: QUÉ BENEFICIO RECIBE -->
+    <div class="adm-modal-sec">
+      <div class="adm-modal-sec-t">1. ¿Qué beneficio recibe el usuario?</div>
       <input type="hidden" id="adm-pr-tipo" value="porcentaje">
-      <div class="seg-ctrl" id="adm-pr-tipo-seg">
-        <button type="button" class="seg-btn on" data-val="porcentaje" onclick="admSetPromoTipo('porcentaje')">% Descuento</button>
-        <button type="button" class="seg-btn" data-val="fijo_meses" onclick="admSetPromoTipo('fijo_meses')">Precio final $</button>
-        <button type="button" class="seg-btn" data-val="meses_gratis" onclick="admSetPromoTipo('meses_gratis')">Meses gratis</button>
+      <div class="adm-promo-types" id="adm-pr-tipo-seg">
+        <button type="button" class="adm-ptype on" data-val="porcentaje" onclick="admSetPromoTipo('porcentaje')">% Descuento</button>
+        <button type="button" class="adm-ptype" data-val="fijo_meses" onclick="admSetPromoTipo('fijo_meses')">Precio mensual $</button>
+        <button type="button" class="adm-ptype" data-val="paquete_unico" onclick="admSetPromoTipo('paquete_unico')">Paquete único $</button>
+        <button type="button" class="adm-ptype" data-val="meses_gratis" onclick="admSetPromoTipo('meses_gratis')">Tiempo gratis</button>
       </div>
-    </div></div>
 
-    <div class="frow">
-      <div class="fg">
-        <div class="fl" id="adm-pr-val-lbl">Porcentaje de descuento (%)</div>
-        <input class="fi" type="number" id="adm-pr-valor" placeholder="Ej. 50" step="0.01" oninput="admUpdatePromoPreview()">
+      <div class="frow" style="margin-top:10px">
+        <div class="fg">
+          <div class="fl" id="adm-pr-val-lbl">Porcentaje de descuento (%)</div>
+          <input class="fi" type="number" id="adm-pr-valor" placeholder="Ej. 50" step="0.01" oninput="admUpdatePromoPreview()">
+        </div>
+        <div class="fg" id="adm-pr-dur-wrap">
+          <div class="fl" id="adm-pr-dur-lbl">¿Durante cuántos meses?</div>
+          <input class="fi" type="number" id="adm-pr-dur" value="1" min="1" oninput="admUpdatePromoPreview()">
+        </div>
+        <div class="fg" id="adm-pr-unit-wrap" style="display:none">
+          <div class="fl">Unidad de tiempo</div>
+          <select class="fi" id="adm-pr-unit" onchange="admUpdatePromoPreview()">
+            <option value="dias">Días</option>
+            <option value="meses" selected>Meses</option>
+          </select>
+        </div>
       </div>
-      <div class="fg" id="adm-pr-dur-wrap">
-        <div class="fl">Duración del beneficio (meses)</div>
-        <input class="fi" type="number" id="adm-pr-dur" value="1" min="1" oninput="admUpdatePromoPreview()">
+
+      <div class="frow" id="adm-pr-cond-wrap" style="display:none">
+        <div class="fg">
+          <div class="fl">¿Cómo se activa el tiempo gratis?</div>
+          <select class="fi" id="adm-pr-cond" onchange="admUpdatePromoPreview()">
+            <option value="regalo_directo">Regalo directo (sin tarjeta — se activa al aceptar)</option>
+            <option value="al_suscribirse">Al suscribirse (con tarjeta — primer periodo gratis)</option>
+          </select>
+        </div>
       </div>
     </div>
-    <div class="obox" id="adm-pr-preview" style="display:none"></div>
 
-    <!-- Accesos rápidos de vigencia -->
-    <div class="frow"><div class="fg">
-      <div class="fl">¿Hasta cuándo estará disponible esta oferta?</div>
-      <div class="chip-row" style="margin-top:4px;margin-bottom:6px">
+    <!-- BLOQUE 2: VIGENCIA DEL ANUNCIO -->
+    <div class="adm-modal-sec">
+      <div class="adm-modal-sec-t">2. Fecha límite para reclamarla (caducidad del anuncio)</div>
+      <div class="chip-row" style="margin-bottom:8px">
         <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('hoy')">Solo hoy</button>
         <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('7d')">7 días</button>
         <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('30d')">1 mes</button>
         <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('3m')">3 meses</button>
         <button type="button" class="btn btn-g btn-sm" onclick="admSetVigenciaRapida('none')">Sin fecha límite</button>
       </div>
-      <input class="fi" type="date" id="adm-pr-vig">
-    </div></div>
+      <input class="fi" type="date" id="adm-pr-vig" onchange="admUpdatePromoPreview()">
+    </div>
 
-    <div class="frow"><div class="fg">
-      <div class="fl">¿Quién recibe esta oferta? (Admins excluidos)</div>
-      <select class="fi" id="adm-pr-audiencia" onchange="admOnAudienciaChange()">
+    <!-- BLOQUE 3: AUDIENCIA Y BANNER -->
+    <div class="adm-modal-sec">
+      <div class="adm-modal-sec-t">3. ¿Quién recibe esta oferta? (Admins excluidos)</div>
+      <select class="fi" id="adm-pr-audiencia" onchange="admOnAudienciaChange()" style="margin-bottom:8px">
         <option value="todos_free">Solo usuarios FREE</option>
         <option value="todos_pro">Solo usuarios PRO</option>
-        <option value="todos_clientes">Todos los usuarios (FREE + PRO)</option>
+        <option value="todos_clientes">Todos los clientes (FREE + PRO)</option>
         <option value="especificos">Usuarios específicos (elegir de la lista)</option>
       </select>
-    </div></div>
 
-    <div id="adm-pr-users-wrap" style="display:none;background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:10px;margin-bottom:10px">
-      <input class="fi" id="adm-pr-user-filter" placeholder="Filtrar usuarios..." oninput="admRenderPromoUserPicker()" style="padding:6px 10px;font-size:12px;margin-bottom:8px">
-      <div id="adm-pr-users-picker" style="max-height:130px;overflow-y:auto;display:flex;flex-direction:column;gap:4px"></div>
+      <div id="adm-pr-users-wrap" style="display:none;background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:10px;margin-bottom:8px">
+        <input class="fi" id="adm-pr-user-filter" placeholder="Filtrar usuarios..." oninput="admRenderPromoUserPicker()" style="padding:6px 10px;font-size:12px;margin-bottom:8px">
+        <div id="adm-pr-users-picker" style="max-height:130px;overflow-y:auto;display:flex;flex-direction:column;gap:4px"></div>
+      </div>
+
+      <label class="cfg-check" style="margin-bottom:6px">
+        <input type="checkbox" id="adm-pr-banner" checked onchange="id('adm-pr-btxt-wrap').style.display=this.checked?'block':'none'">
+        Mostrar aviso/banner dentro de la app
+      </label>
+      <div id="adm-pr-btxt-wrap">
+        <input class="fi" id="adm-pr-btxt" placeholder="Texto del banner (opcional, si se deja vacío se genera automático)">
+      </div>
     </div>
 
-    <label class="cfg-check" style="margin-bottom:8px">
-      <input type="checkbox" id="adm-pr-banner" checked onchange="id('adm-pr-btxt-wrap').style.display=this.checked?'block':'none'">
-      Mostrar aviso/banner dentro de la app a los destinatarios
-    </label>
-    <div id="adm-pr-btxt-wrap" style="margin-bottom:6px">
-      <input class="fi" id="adm-pr-btxt" placeholder="Texto del banner (ej. ¡Solo hoy 50% OFF en Woltrol Pro!)">
-    </div>
+    <!-- RESUMEN EN VIVO EN ESPAÑOL CLARO -->
+    <div class="ibox" id="adm-pr-preview" style="display:none;margin-bottom:10px;line-height:1.45"></div>
 
     <div class="m-footer">
       <button type="button" class="btn btn-g" style="flex:1" onclick="closeModal('m-adm-promo')">Cancelar</button>
       <button type="button" class="btn btn-p" style="flex:2;justify-content:center" onclick="admCrearPromocion()">Publicar oferta</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 2: GESTIONAR CLIENTE (PLAN, CORTESÍA, VITALICIO, RESET, SUSPENDER) -->
+<div class="overlay" id="m-adm-user">
+  <div class="modal" style="max-width:480px">
+    <div class="m-handle"></div>
+    <div class="m-title" id="adm-mu-name">Gestionar cliente</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px" id="adm-mu-sub"></div>
+
+    <div class="adm-modal-sec">
+      <div class="adm-modal-sec-t">Otorgar Cortesía (Insignia Dorada)</div>
+      <div style="display:flex;gap:8px">
+        <select class="fi" id="adm-mu-cort-dur" style="flex:1">
+          <option value="7d">7 días gratis</option>
+          <option value="15d">15 días gratis</option>
+          <option value="1m" selected>1 mes de cortesía</option>
+          <option value="2m">2 meses de cortesía</option>
+          <option value="3m">3 meses de cortesía</option>
+          <option value="6m">6 meses de cortesía</option>
+          <option value="1y">1 año de cortesía</option>
+        </select>
+        <button type="button" class="btn btn-p btn-sm" onclick="admAplicarCortesia()">Aplicar</button>
+      </div>
+    </div>
+
+    <div class="adm-modal-sec">
+      <div class="adm-modal-sec-t">Cambiar Plan Directo</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-g btn-sm" style="flex:1;justify-content:center" onclick="admAplicarPlanModal('free')">Pasar a FREE</button>
+        <button type="button" class="btn btn-success btn-sm" style="flex:1;justify-content:center" onclick="admAplicarPlanModal('pro_paga')">PRO Paga (30d)</button>
+        <button type="button" class="btn btn-p btn-sm" style="flex:1;justify-content:center" onclick="admAplicarPlanModal('vitalicio')">Pro Vitalicio</button>
+      </div>
+    </div>
+
+    <div class="adm-modal-sec" style="margin-bottom:0">
+      <div class="adm-modal-sec-t">Seguridad y Estado</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-g btn-sm" style="flex:1;justify-content:center" onclick="admResetPassModal()">Enviar Reset Password</button>
+        <button type="button" class="btn btn-danger btn-sm" style="flex:1;justify-content:center" id="adm-mu-btn-susp" onclick="admToggleActivoModal()">Suspender cuenta</button>
+      </div>
+    </div>
+
+    <div class="m-footer">
+      <button type="button" class="btn btn-g" style="flex:1;justify-content:center" onclick="closeModal('m-adm-user')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 3: AGREGAR NUEVO ADMIN -->
+<div class="overlay" id="m-adm-add-admin">
+  <div class="modal" style="max-width:440px">
+    <div class="m-handle"></div>
+    <div class="m-title">Agregar Administrador</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.45">
+      El usuario ya debe tener cuenta en Woltrol. Recibirá permisos de administrador y acceso <strong>Pro Vitalicio</strong> (no podrá modificar al Superadmin).
+    </div>
+    <div class="frow"><div class="fg"><div class="fl">Correo electrónico del usuario</div><input class="fi" type="email" id="adm-promote-email" placeholder="colaborador@correo.com"></div></div>
+    <div class="m-footer">
+      <button type="button" class="btn btn-g" style="flex:1" onclick="closeModal('m-adm-add-admin')">Cancelar</button>
+      <button type="button" class="btn btn-p" style="flex:2;justify-content:center" onclick="admPromoverAdmin()">Promover a Admin</button>
     </div>
   </div>
 </div>
@@ -2093,9 +2214,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="js/main.js?v=7.2"></script>
-<script src="js/auth.js?v=7.2"></script>
-<script src="js/v4.js?v=7.2"></script>
-<script src="js/admin.js?v=7.2"></script>
+<script src="js/main.js?v=7.3"></script>
+<script src="js/auth.js?v=7.3"></script>
+<script src="js/v4.js?v=7.3"></script>
+<script src="js/admin.js?v=7.3"></script>
 </body>
 </html>

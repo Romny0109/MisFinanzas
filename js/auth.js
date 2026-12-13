@@ -254,7 +254,7 @@ async function resolverUsuarioYEntrar(session, desdeLoginManual=false){
 
   const { data: perfil } = await supa
     .from('perfiles')
-    .select('nombre,apellido,telefono,tema,rol,plan,plan_vence_el,plan_vitalicio,activo')
+    .select('nombre,apellido,telefono,tema,rol,plan,plan_origen,plan_vence_el,plan_vitalicio,activo')
     .eq('id', authUser.id)
     .maybeSingle();
 
@@ -277,6 +277,7 @@ async function resolverUsuarioYEntrar(session, desdeLoginManual=false){
     rol: (perfil && perfil.rol) || 'user',
     plan: (perfil && perfil.plan) || 'free',
     plan_vence_el: (perfil && perfil.plan_vence_el) || null,
+    plan_origen: (perfil && perfil.plan_origen) || ((perfil && perfil.plan_vitalicio) ? 'vitalicio' : ((perfil && perfil.plan === 'pro') ? 'pago' : 'free')),
     plan_vitalicio: !!(perfil && perfil.plan_vitalicio),
     nacimiento: (legacyUser && legacyUser.nacimiento) || '',
     activo: true
@@ -424,8 +425,12 @@ function mostrarApp(desdeLoginManual=false){
             ${(displayName||'W')[0].toUpperCase()}
           </div>
           <div style="flex:1;min-width:0">
-            <div style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${displayName}</div>
-            <div style="font-size:10px;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${CURRENT_USER.email||''}</div>
+            <div style="display:flex;align-items:center;gap:5px">
+              <span style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${displayName}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;margin-top:2px">
+              <span class="${getPlanBadgeInfo(CURRENT_USER).cls}" style="font-size:8.5px;padding:1.5px 6px">${getPlanBadgeInfo(CURRENT_USER).lbl}</span>
+            </div>
           </div>
         </button>
         <div id="sb-profile-menu" style="display:none;position:absolute;bottom:60px;left:8px;right:8px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.3);overflow:hidden;z-index:100">
@@ -475,7 +480,21 @@ document.addEventListener('click', e=>{
 });
 
 // ── FASE 2: PERFIL (4 PESTAÑAS), BIOMETRÍA, SOPORTE Y PWA ──
-const WOLTROL_VERSION = 'v7.2';
+const WOLTROL_VERSION = 'v7.3';
+window.getPlanBadgeInfo = function(u){
+  if(!u) return { lbl: 'FREE', cls: 'plan-pill pill-free', tipo: 'free' };
+  if(u.plan_vitalicio || u.plan_origen === 'vitalicio'){
+    return { lbl: '♛ VITALICIO', cls: 'plan-pill pill-vitalicio', tipo: 'vitalicio' };
+  }
+  if(u.plan === 'pro'){
+    if(u.plan_origen === 'cortesia'){
+      return { lbl: '★ CORTESÍA', cls: 'plan-pill pill-cortesia', tipo: 'cortesia' };
+    }
+    return { lbl: '✦ PRO', cls: 'plan-pill pill-pro', tipo: 'pago' };
+  }
+  return { lbl: 'FREE', cls: 'plan-pill pill-free', tipo: 'free' };
+};
+
 let _bioUnlockedThisSession = false;
 
 function _esMovil(){
@@ -513,12 +532,11 @@ window.abrirCuenta = function(tabInicial='datos'){
     if(id('cuenta-telefono')) id('cuenta-telefono').value = CURRENT_USER.telefono || '';
     if(id('cuenta-nacimiento')) id('cuenta-nacimiento').value = CURRENT_USER.nacimiento || '';
 
-    const esPro = CURRENT_USER.plan === 'pro' || CURRENT_USER.plan_vitalicio;
-    const planLbl = CURRENT_USER.plan_vitalicio ? 'PRO VITALICIO' : (esPro ? 'PRO' : 'FREE');
-    const badgeCls = esPro ? 'badge g' : 'badge b';
-    if(id('perfil-plan-badge')){ id('perfil-plan-badge').textContent = planLbl; id('perfil-plan-badge').className = badgeCls; }
-    if(id('plan-card-badge')){ id('plan-card-badge').textContent = planLbl; id('plan-card-badge').className = badgeCls; }
-    if(id('plan-card-title')) id('plan-card-title').textContent = esPro ? 'Woltrol Pro' : 'Woltrol Free';
+    const pInfo = getPlanBadgeInfo(CURRENT_USER);
+    const esPro = pInfo.tipo !== 'free';
+    if(id('perfil-plan-badge')){ id('perfil-plan-badge').textContent = pInfo.lbl; id('perfil-plan-badge').className = pInfo.cls; }
+    if(id('plan-card-badge')){ id('plan-card-badge').textContent = pInfo.lbl; id('plan-card-badge').className = pInfo.cls; }
+    if(id('plan-card-title')) id('plan-card-title').textContent = pInfo.tipo === 'cortesia' ? 'Woltrol Pro (Cortesía)' : (esPro ? 'Woltrol Pro' : 'Woltrol Free');
     if(id('plan-card-desc')){
       if(CURRENT_USER.rol === 'superadmin') id('plan-card-desc').textContent = 'Cuenta Superadmin con acceso Pro vitalicio.';
       else if(CURRENT_USER.plan_vitalicio) id('plan-card-desc').textContent = 'Tienes acceso Pro vitalicio sin fecha de vencimiento.';

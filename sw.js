@@ -1,5 +1,5 @@
 // Woltrol Service Worker v9.6 — Network-First + Push Notifications
-const CACHE_NAME = 'woltrol-v9-9';
+const CACHE_NAME = 'woltrol-v9-10';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

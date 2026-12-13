@@ -1284,7 +1284,7 @@
     const valid = items.filter(x => x.val > 0);
     const palette = ['#6366F1', '#10B981', '#F59E0B', '#EC4899', '#38BDF8', '#A855F7'];
     if(!valid.length){
-      return '<div class="empty" style="padding:14px">Aún no hay datos de promociones en este mes.</div>';
+      return '<div class="empty" style="padding:14px">Aún no hay compras registradas con promoción en este mes.</div>';
     }
     const tot = valid.reduce((a, x) => a + x.val, 0);
     let degAcc = 0;
@@ -1313,25 +1313,21 @@
     </div>`;
   }
 
-  // Reunir estadísticas de promociones de un mes mezclando pagos acreditados + histórico de promos detenidas
+  // Reunir estadísticas de promociones de un mes SOLO de pagos acreditados reales (sin duplicar ni sumar registros fantasma)
   function _statsPromosMes(targetKey){
     const map = {};
     const pagosMes = _pagosAcreditadosUnicos().filter(p => _mesKeyFromDate(new Date(p.creado_en)) === targetKey);
     pagosMes.forEach(p => {
       const pr = _admPromos.find(x => String(x.id) === String(p.promo_id));
-      const lbl = pr ? pr.titulo : 'Sin promoción';
+      const histMatch = !pr && p.promo_id
+        ? (_admPromosHist || []).find(h => String(h.promo_origen_id) === String(p.promo_id))
+        : null;
+      const lbl = pr ? pr.titulo : (histMatch ? histMatch.titulo : 'Sin promoción');
       const c = _calcComisionYNeto(p);
       if(!map[lbl]) map[lbl] = { lbl, count: 0, neto: 0, bruto: 0 };
       map[lbl].count += 1;
       map[lbl].neto += c.neto;
       map[lbl].bruto += c.bruto;
-    });
-    (_admPromosHist || []).filter(h => h.mes_key === targetKey && Number(h.usuarios_count || 0) > 0).forEach(h => {
-      const lbl = h.titulo;
-      if(!map[lbl]) map[lbl] = { lbl, count: 0, neto: 0, bruto: 0 };
-      map[lbl].count += Number(h.usuarios_count || 0);
-      map[lbl].neto += Number(h.neto_mxn || 0);
-      map[lbl].bruto += Number(h.bruto_mxn || 0);
     });
     return Object.values(map);
   }
@@ -1390,10 +1386,12 @@
         <div class="adm-leg-row"><div class="adm-leg-left"><span class="adm-leg-dot" style="background:#475569"></span><span>Plan Free</span></div><strong style="font-family:var(--mono)">${nFree} (${pFree}%)</strong></div>`;
     }
 
-    const pStats = _statsPromosMes(_mesKeyFromDate(new Date()));
+    const pStatsAll = _statsPromosMes(_mesKeyFromDate(new Date()));
+    const soloPromos = pStatsAll.filter(x => x.lbl !== 'Sin promoción');
+    const fuentePie = soloPromos.length ? soloPromos : pStatsAll;
     const dashPromos = id('adm-dash-promos-pie');
     if(dashPromos){
-      dashPromos.innerHTML = _renderPromoPieChart(pStats.map(x => ({ lbl: x.lbl, val: x.neto > 0 ? x.neto : x.count })), pStats.some(x => x.neto > 0));
+      dashPromos.innerHTML = _renderPromoPieChart(fuentePie.map(x => ({ lbl: x.lbl, val: x.neto > 0 ? x.neto : x.count })), fuentePie.some(x => x.neto > 0));
     }
 
     const secBox = id('adm-sec-bars');
@@ -1483,7 +1481,8 @@
       id('adm-fin-net').className = 'adm-kpi-v ' + (neta >= 0 ? 'g' : 'r');
     }
 
-    const promoList = _statsPromosMes(targetKey);
+    const promoListAll = _statsPromosMes(targetKey);
+    const promoList = promoListAll.filter(x => x.lbl !== 'Sin promoción');
     const pieFin = id('adm-fin-promos-pie');
     if(pieFin) pieFin.innerHTML = _renderPromoPieChart(promoList.map(x => ({ lbl: x.lbl, val: x.count })), false);
 

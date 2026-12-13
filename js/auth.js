@@ -8,7 +8,21 @@ const supa = supabase.createClient(SUPA_URL, SUPA_KEY);
 let UID = null;
 let CURRENT_USER = null;
 let _pendingOtpEmail = '';
-let _pendingLegacy = null; // { username, pass, nombre }
+let _pendingLegacy = null; // { username, pass, nombre, email }
+
+const _MIG_KEY = 'woltrol_pending_mig';
+function _savePendingMig(obj){
+  try {
+    if(obj) localStorage.setItem(_MIG_KEY, JSON.stringify(obj));
+    else localStorage.removeItem(_MIG_KEY);
+  } catch(_){}
+}
+function _loadPendingMig(){
+  try {
+    const raw = localStorage.getItem(_MIG_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch(_){ return null; }
+}
 
 const DOMINIOS_BLOQUEADOS = [
   'tempmail.com','10minutemail.com','guerrillamail.com','yopmail.com',
@@ -123,6 +137,8 @@ window.iniciarMigracionConCorreo = async function(){
   }
 
   _pendingOtpEmail = email;
+  _pendingLegacy.email = email;
+  _savePendingMig(_pendingLegacy);
   if(id('otp-email-lbl')) id('otp-email-lbl').textContent = email;
   if(id('otp-code')) id('otp-code').value = '';
   switchAuthTab('otp');
@@ -179,14 +195,16 @@ window.verificarOtp = async function(){
   });
   if(error){ _setAuthMsg('Código inválido o expirado. Intenta de nuevo.'); return; }
 
-  // Si venía de un usuario anterior, migrar sus datos automáticamente en segundo plano
-  if(_pendingLegacy){
+  // Si venía de un usuario anterior (incluso si recargó la página), migrar automáticamente
+  const legData = _pendingLegacy || _loadPendingMig();
+  if(legData && legData.username && legData.pass){
     _setAuthMsg('', '¡Código correcto! Transfiriendo tus datos...');
     const { data: migRes, error: migErr } = await supa.rpc('migrar_usuario_legacy', {
-      p_username: _pendingLegacy.username,
-      p_pass: _pendingLegacy.pass
+      p_username: legData.username,
+      p_pass: legData.pass
     });
     _pendingLegacy = null;
+    _savePendingMig(null);
     if(migErr || (migRes && !migRes.ok)){
       console.warn('Auto-migración warning:', migErr || migRes);
     }
@@ -212,6 +230,17 @@ window.reenviarOtp = async function(){
 async function resolverUsuarioYEntrar(session){
   if(!session || !session.user){ mostrarPantallaLogin(); return; }
   const authUser = session.user;
+
+  // Respaldo: si quedó una migración pendiente en localStorage para este correo, ejecutarla ahora
+  const pendingMig = _loadPendingMig();
+  if(pendingMig && pendingMig.email && pendingMig.email.toLowerCase() === (authUser.email || '').toLowerCase()){
+    await supa.rpc('migrar_usuario_legacy', {
+      p_username: pendingMig.username,
+      p_pass: pendingMig.pass
+    }).catch(console.warn);
+    _pendingLegacy = null;
+    _savePendingMig(null);
+  }
 
   const { data: legacyUser } = await supa
     .from('usuarios')
@@ -469,5 +498,13 @@ window.procesarRecuperacion = async function(){
   } else {
     aplicarTema('clasico');
     mostrarPantallaLogin();
+    const pendingMig = _loadPendingMig();
+    if(pendingMig && pendingMig.email){
+      _pendingLegacy = pendingMig;
+      _pendingOtpEmail = pendingMig.email;
+      if(id('otp-email-lbl')) id('otp-email-lbl').textContent = pendingMig.email;
+      switchAuthTab('otp');
+      _setAuthMsg('', 'Ingresa el código que enviamos a tu correo para terminar de migrar tus datos.');
+    }
   }
 })();

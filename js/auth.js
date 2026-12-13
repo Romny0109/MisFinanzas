@@ -71,7 +71,9 @@ window.loginLocal = async function(){
   if(ident.includes('@')){
     const { data, error } = await supa.auth.signInWithPassword({ email: ident, password });
     if(!error && data.session){
-      await resolverUsuarioYEntrar(data.session);
+      _bioUnlockedThisSession = true;
+      localStorage.removeItem('woltrol_bio_locked');
+      await resolverUsuarioYEntrar(data.session, true);
       return;
     }
     if(error && error.message && error.message.toLowerCase().includes('email not confirmed')){
@@ -215,7 +217,9 @@ window.verificarOtp = async function(){
     }
   }
 
-  await resolverUsuarioYEntrar(data.session);
+  _bioUnlockedThisSession = true;
+  localStorage.removeItem('woltrol_bio_locked');
+  await resolverUsuarioYEntrar(data.session, true);
 };
 
 window.reenviarOtp = async function(){
@@ -227,7 +231,7 @@ window.reenviarOtp = async function(){
 };
 
 // ── RESOLVER SESIÓN Y ENTRAR A LA APP ────────────────────
-async function resolverUsuarioYEntrar(session){
+async function resolverUsuarioYEntrar(session, desdeLoginManual=false){
   if(!session || !session.user){ mostrarPantallaLogin(); return; }
   const authUser = session.user;
 
@@ -280,7 +284,7 @@ async function resolverUsuarioYEntrar(session){
 
   registrarSessionListeners();
   iniciarTimersGlobales();
-  mostrarApp();
+  mostrarApp(desdeLoginManual);
   cargarDatosUsuario();
 }
 
@@ -320,8 +324,27 @@ function iniciarTimersGlobales(){
   }, 60000);
 }
 
-window.cerrarSesion = async function(){
+window.cerrarSesion = async function(forzarSignOut=false){
+  // En celular con Face ID activo: "Cerrar sesión" bloquea la app estilo banco
+  // para que el próximo inicio sea con Face ID en 1 toque (sin reescribir correo/pass).
+  const key = _bioKey();
+  if(!forzarSignOut && _esMovil() && key && localStorage.getItem(key)){
+    _bioUnlockedThisSession = false;
+    localStorage.setItem('woltrol_bio_locked', '1');
+    clearTimeout(_inactivityTimer);
+    const pm = id('profile-menu'); if(pm){ pm.classList.remove('open'); pm.style.display='none'; }
+    const spm = id('sb-profile-menu'); if(spm){ spm.classList.remove('open'); spm.style.display='none'; }
+    const lock = id('bio-lock-screen');
+    if(lock){
+      if(id('bio-lock-user')) id('bio-lock-user').textContent = `Hola ${CURRENT_USER?.nombre || ''}, inicia sesión para continuar`;
+      lock.style.display = 'flex';
+    }
+    return;
+  }
+
   await supa.auth.signOut();
+  _bioUnlockedThisSession = false;
+  localStorage.removeItem('woltrol_bio_locked');
   CURRENT_USER = null; UID = null;
   clearTimeout(_inactivityTimer);
   if(typeof DEF !== 'undefined') S = JSON.parse(JSON.stringify(DEF));
@@ -329,9 +352,14 @@ window.cerrarSesion = async function(){
   if(typeof _notifEstado !== 'undefined') _notifEstado = {};
   if(typeof _notifCacheLista !== 'undefined') _notifCacheLista = [];
   if(typeof periodosExtra !== 'undefined') periodosExtra = 0;
+  if(id('bio-lock-screen')) id('bio-lock-screen').style.display = 'none';
   aplicarTema('clasico');
   document.documentElement.classList.remove('font-sz-1','font-sz-2','font-sz-3','font-sz-4');
   mostrarPantallaLogin();
+};
+
+window.usarCorreoYPassDesdeBio = async function(){
+  await window.cerrarSesion(true);
 };
 
 async function cargarDatosUsuario(){
@@ -373,13 +401,14 @@ function mostrarPantallaLogin(){
   switchAuthTab('login');
 }
 
-function mostrarApp(){
+function mostrarApp(desdeLoginManual=false){
   const splash = document.getElementById('splash-init');
   if(splash) splash.style.display='none';
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app-wrapper').style.display = '';
   mostrarBannerPwaSiAplica();
-  verificarBloqueoBiometricoAlEntrar();
+  if(desdeLoginManual) ofrecerBiometriaPrimerInicio();
+  else verificarBloqueoBiometricoAlEntrar();
   if(CURRENT_USER){
     const displayName = `${CURRENT_USER.nombre||''} ${CURRENT_USER.apellido||''}`.trim() || CURRENT_USER.username;
     if(id('profile-name-hdr')) id('profile-name-hdr').textContent = displayName;
@@ -444,7 +473,7 @@ document.addEventListener('click', e=>{
 });
 
 // ── FASE 2: PERFIL (4 PESTAÑAS), BIOMETRÍA, SOPORTE Y PWA ──
-const WOLTROL_VERSION = 'v6.0';
+const WOLTROL_VERSION = 'v6.1';
 let _bioUnlockedThisSession = false;
 
 function _esMovil(){
@@ -634,6 +663,7 @@ window.desbloquearConBiometria = async function(){
       }
     });
     _bioUnlockedThisSession = true;
+    localStorage.removeItem('woltrol_bio_locked');
     if(id('bio-lock-screen')) id('bio-lock-screen').style.display = 'none';
   } catch(e){
     if(errEl){
@@ -649,12 +679,34 @@ function verificarBloqueoBiometricoAlEntrar(){
   if(key && localStorage.getItem(key)){
     const lock = id('bio-lock-screen');
     if(lock){
-      if(id('bio-lock-user')) id('bio-lock-user').textContent = `Hola ${CURRENT_USER.nombre || ''}, desbloquea para entrar`;
+      if(id('bio-lock-user')) id('bio-lock-user').textContent = `Hola ${CURRENT_USER.nombre || ''}, inicia sesión para continuar`;
       lock.style.display = 'flex';
-      setTimeout(() => desbloquearConBiometria(), 350);
     }
   }
 }
+
+function ofrecerBiometriaPrimerInicio(){
+  if(!_esMovil() || !CURRENT_USER) return;
+  const soporta = !!(window.PublicKeyCredential && navigator.credentials);
+  if(!soporta) return;
+  const key = _bioKey();
+  const yaActivado = key && localStorage.getItem(key);
+  const yaPregunto = localStorage.getItem('woltrol_bio_prompted_' + CURRENT_USER.auth_id) === '1';
+  if(!yaActivado && !yaPregunto){
+    setTimeout(() => openModal('m-bio-prompt'), 700);
+  }
+}
+
+window.aceptarPromptBiometria = async function(){
+  if(CURRENT_USER) localStorage.setItem('woltrol_bio_prompted_' + CURRENT_USER.auth_id, '1');
+  closeModal('m-bio-prompt');
+  await toggleBiometriaMovil();
+};
+
+window.rechazarPromptBiometria = function(){
+  if(CURRENT_USER) localStorage.setItem('woltrol_bio_prompted_' + CURRENT_USER.auth_id, '1');
+  closeModal('m-bio-prompt');
+};
 
 // ── TICKETS DE SOPORTE ───────────────────────────────────
 window.enviarTicketSoporte = async function(){
@@ -732,7 +784,8 @@ function mostrarBannerPwaSiAplica(){
   if(!bar) return;
   const yaInstalada = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   const oculto = localStorage.getItem('woltrol_pwa_dismissed') === '1';
-  if(_esMovil() && !yaInstalada && !oculto){
+  // Solo mostrar si el navegador soporta instalación real en 1 toque (Android/Chrome)
+  if(_esMovil() && _deferredPwaPrompt && !yaInstalada && !oculto){
     bar.style.display = 'flex';
   } else {
     bar.style.display = 'none';

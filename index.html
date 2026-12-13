@@ -8,22 +8,41 @@
 <meta name="theme-color" content="#0F1117">
 <title>Woltrol — Control Financiero</title>
 <link rel="icon" type="image/png" href="img/woltrol-wolf.png">
+<link rel="apple-touch-icon" sizes="180x180" href="img/woltrol-apple-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/main.css?v=6.0">
+<link rel="stylesheet" href="css/main.css?v=6.1">
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
 <body>
 <!-- ══ SPLASH INICIAL ══ -->
 <div id="splash-init" style="position:fixed;inset:0;background:var(--bg);z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-family:'DM Sans',system-ui,sans-serif"><img src="img/woltrol-wolf.png" alt="Woltrol" style="width:68px;height:68px;image-rendering:pixelated"><div style="font-size:22px;font-weight:800;color:var(--text)"><span style="color:var(--blue);font-family:'Silkscreen',monospace">Woltrol</span></div><div style="width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite"></div></div>
-<!-- ══ PANTALLA DE BLOQUEO BIOMÉTRICO (SOLO MÓVIL) ══ -->
-<div id="bio-lock-screen" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:99990;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:'DM Sans',system-ui,sans-serif">
-  <img src="img/woltrol-wolf.png" alt="Woltrol" style="width:78px;height:78px;image-rendering:pixelated;margin-bottom:12px;filter:drop-shadow(0 0 14px rgba(79,142,247,.35))">
-  <div style="font-family:'Silkscreen',monospace;font-size:24px;font-weight:700;color:var(--blue);margin-bottom:6px">Woltrol</div>
-  <div style="font-size:13px;color:var(--text2);margin-bottom:24px" id="bio-lock-user">Desbloquea para ver tus finanzas</div>
-  <button type="button" onclick="desbloquearConBiometria()" class="btn btn-p" style="padding:12px 24px;font-size:14px;border-radius:12px">Desbloquear con Face ID / Huella</button>
-  <button type="button" onclick="cerrarSesion()" style="background:none;border:none;color:var(--text3);font-size:12px;margin-top:16px;cursor:pointer">Usar otra cuenta</button>
-  <div id="bio-lock-err" style="display:none;color:var(--red);font-size:12px;margin-top:12px"></div>
+<!-- ══ PANTALLA DE ACCESO BIOMÉTRICO (ESTILO BANCO - MÓVIL) ══ -->
+<div id="bio-lock-screen" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:99990;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;font-family:'DM Sans',system-ui,sans-serif">
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:20px;padding:36px 28px;max-width:380px;width:100%;box-shadow:0 16px 40px rgba(0,0,0,.35)">
+    <img src="img/woltrol-wolf.png" alt="Woltrol" style="width:76px;height:76px;image-rendering:pixelated;margin-bottom:10px;filter:drop-shadow(0 0 14px rgba(79,142,247,.35))">
+    <div style="font-family:'Silkscreen',monospace;font-size:26px;font-weight:700;color:var(--blue);margin-bottom:4px">Woltrol</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:24px" id="bio-lock-user">Hola, inicia sesión para continuar</div>
+    <button type="button" onclick="desbloquearConBiometria()" class="btn btn-p" style="width:100%;justify-content:center;padding:13px 20px;font-size:14px;border-radius:12px;margin-bottom:10px">Iniciar con Face ID / Huella</button>
+    <button type="button" onclick="usarCorreoYPassDesdeBio()" class="btn btn-g" style="width:100%;justify-content:center;padding:11px 20px;font-size:13px;border-radius:12px">Iniciar con correo y contraseña</button>
+    <div id="bio-lock-err" style="display:none;color:var(--red);font-size:12px;margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- Modal: Pregunta primer inicio para activar Face ID -->
+<div class="overlay" id="m-bio-prompt" style="z-index:99995">
+  <div class="modal" style="max-width:400px;text-align:center">
+    <div class="m-handle"></div>
+    <img src="img/woltrol-wolf.png" alt="Woltrol" style="width:52px;height:52px;image-rendering:pixelated;margin-bottom:8px">
+    <div class="m-title" style="margin-bottom:8px">¿Activar Face ID / Huella?</div>
+    <div style="font-size:13px;color:var(--text2);line-height:1.5;margin-bottom:18px">
+      ¿Quieres que tus próximos inicios de sesión en este celular sean con <strong>Face ID / Huella</strong>? Así entrarás en 1 segundo sin escribir tu correo ni contraseña.
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button type="button" class="btn btn-p" style="width:100%;justify-content:center;padding:12px" onclick="aceptarPromptBiometria()">Sí, activar Face ID / Huella</button>
+      <button type="button" class="btn btn-g" style="width:100%;justify-content:center;padding:10px" onclick="rechazarPromptBiometria()">Ahora no</button>
+    </div>
+  </div>
 </div>
 <!-- ══ PANTALLA DE LOGIN / REGISTRO / OTP / MIGRACIÓN ══ -->
 <div id="login-screen" style="
@@ -1731,8 +1750,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="js/main.js?v=6.0"></script>
-<script src="js/auth.js?v=6.0"></script>
-<script src="js/v4.js?v=6.0"></script>
+<script src="js/main.js?v=6.1"></script>
+<script src="js/auth.js?v=6.1"></script>
+<script src="js/v4.js?v=6.1"></script>
 </body>
 </html>

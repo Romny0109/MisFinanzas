@@ -1859,7 +1859,8 @@
     document.getElementById('woltrol-tour-overlay').style.display = 'flex';
     _renderPasoTour();
   };
-function _obtenerTargetVisible(selector){
+
+  function _obtenerTargetVisible(selector){
     const candidatos = Array.from(document.querySelectorAll(selector));
     return candidatos.find(el => {
       const r = el.getBoundingClientRect();
@@ -1919,12 +1920,6 @@ function _obtenerTargetVisible(selector){
   window.addEventListener('resize', () => {
     if(_tourActive) _renderPasoTour();
   });
-
-    const prevBtn = id('tour-btn-prev');
-    if(prevBtn) prevBtn.disabled = _tourIdx === 0;
-    const nextBtn = id('tour-btn-next');
-    if(nextBtn) nextBtn.textContent = (_tourIdx === TOUR_STEPS.length - 1) ? 'Finalizar (Ok)' : 'Ok';
-  }
 
   window.pasoTutorialWoltrol = function(delta){
     if(!_tourActive) return;

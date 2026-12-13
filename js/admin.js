@@ -1684,6 +1684,19 @@
     win.focus();
   }
 
+  function _pdfChartsCss(){
+    return `
+      .pdf-sec{margin-top:16px;page-break-inside:avoid}
+      .pdf-sec-t{font-size:13px;font-weight:800;color:#0f172a;margin-bottom:8px;border-left:4px solid #2563eb;padding-left:8px}
+      .pdf-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+      .pdf-card{border:1px solid #cbd5e1;border-radius:8px;padding:12px;background:#f8fafc}
+      .pdf-bar-row{margin-bottom:8px}
+      .pdf-bar-top{display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px;color:#1e293b}
+      .pdf-bar-track{height:8px;background:#e2e8f0;border-radius:4px;overflow:hidden}
+      .pdf-bar-fill{height:100%;border-radius:4px}
+    `;
+  }
+
   window.admExportarReporteFinanzasPdf = async function(mesKeyArg = null){
     const targetKey = mesKeyArg || _selMesFin || _mesKeyFromDate(new Date());
     const calc = _calcIngresosYGastosMes(targetKey);
@@ -1694,29 +1707,57 @@
     const gas = snap ? Number(snap.gastos_app_mxn || 0) : calc.gasMes;
     const neta = snap ? Number(snap.ganancia_neta_mxn || 0) : calc.neta;
 
+    const promoList = _statsPromosMes(targetKey);
+    const maxCount = Math.max(1, ...promoList.map(x => x.count));
+    const maxNeto = Math.max(1, ...promoList.map(x => x.neto));
+
+    const promosConsumoBars = promoList.length ? promoList.map(it => {
+      const w = Math.round((it.count / maxCount) * 100);
+      return `<div class="pdf-bar-row"><div class="pdf-bar-top"><span>${it.lbl}</span><strong>${it.count} uso(s)</strong></div><div class="pdf-bar-track"><div class="pdf-bar-fill" style="width:${w}%;background:#6366f1"></div></div></div>`;
+    }).join('') : '<div style="font-size:11.5px;color:#64748b">Sin promociones usadas en este mes.</div>';
+
+    const promosGananciaBars = promoList.length ? [...promoList].sort((a,b)=>b.neto-a.neto).map((it, idx) => {
+      const w = Math.round((it.neto / maxNeto) * 100);
+      const tag = idx === 0 ? ' (Mayor ganancia)' : (idx === promoList.length - 1 && promoList.length > 1 ? ' (Menor ganancia)' : '');
+      return `<div class="pdf-bar-row"><div class="pdf-bar-top"><span>${it.lbl}${tag}</span><strong style="color:#059669">${mxn(it.neto)}</strong></div><div class="pdf-bar-track"><div class="pdf-bar-fill" style="width:${w}%;background:#10b981"></div></div></div>`;
+    }).join('') : '<div style="font-size:11.5px;color:#64748b">Sin ganancias registradas por promoción.</div>';
+
     const rowsHtml = calc.pagosMes.map(p => {
       const c = _calcComisionYNeto(p);
       return `<tr><td style="padding:7px;border-bottom:1px solid #e2e8f0">${p.email}</td><td style="padding:7px;border-bottom:1px solid #e2e8f0">${p.plan.toUpperCase()} (${p.periodo})</td><td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:right">${mxn(c.bruto)}</td><td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:right;color:#b45309">-${mxn(c.comision)}</td><td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:right;color:#059669;font-weight:700">${mxn(c.neto)}</td></tr>`;
     }).join('') || '<tr><td colspan="5" style="padding:10px;text-align:center;color:#64748b">Sin pagos acreditados en este mes</td></tr>';
 
     const bodyHtml = `
+      <style>${_pdfChartsCss()}</style>
       <div class="hdr-pdf">
         <div>
           <div style="font-size:19px;font-weight:800">Woltrol — Reporte Financiero (${_mesLabelFromKey(targetKey)})</div>
           <div style="font-size:11px;color:#475569">Generado el ${new Date().toLocaleDateString('es-MX')}</div>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px">
         <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">BRUTO SIN COMISIÓN</div><div style="font-size:16px;font-weight:800;margin-top:3px">${mxn(bruto)}</div></div>
         <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">NETO EN CUENTA (-MP)</div><div style="font-size:16px;font-weight:800;color:#2563eb;margin-top:3px">${mxn(neto)}</div></div>
         <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">GASTOS OPERATIVOS</div><div style="font-size:16px;font-weight:800;color:#dc2626;margin-top:3px">${mxn(gas)}</div></div>
         <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">GANANCIA NETA REAL</div><div style="font-size:16px;font-weight:800;color:#059669;margin-top:3px">${mxn(neta)}</div></div>
       </div>
-      <div style="font-size:13px;font-weight:700;margin-bottom:6px">Detalle de Ventas Acreditadas</div>
-      <table style="width:100%;border-collapse:collapse;font-size:11.5px">
-        <thead><tr style="background:#f8fafc"><th style="padding:7px;text-align:left">Usuario</th><th style="padding:7px;text-align:left">Plan</th><th style="padding:7px;text-align:right">Bruto</th><th style="padding:7px;text-align:right">Comisión MP</th><th style="padding:7px;text-align:right">Neto Cuenta</th></tr></thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>`;
+      <div class="pdf-grid-2">
+        <div class="pdf-card">
+          <div class="pdf-sec-t">Gráfica: Promociones Más Consumidas</div>
+          ${promosConsumoBars}
+        </div>
+        <div class="pdf-card">
+          <div class="pdf-sec-t">Gráfica: Ganancia por Promoción</div>
+          ${promosGananciaBars}
+        </div>
+      </div>
+      <div class="pdf-sec">
+        <div class="pdf-sec-t">Detalle de Ventas Acreditadas</div>
+        <table style="width:100%;border-collapse:collapse;font-size:11.5px">
+          <thead><tr style="background:#f8fafc"><th style="padding:7px;text-align:left">Usuario</th><th style="padding:7px;text-align:left">Plan</th><th style="padding:7px;text-align:right">Bruto</th><th style="padding:7px;text-align:right">Comisión MP</th><th style="padding:7px;text-align:right">Neto Cuenta</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>`;
     _abrirHojaImpresionAdmin(bodyHtml, `Woltrol-Finanzas-${targetKey}`);
   };
 
@@ -1726,23 +1767,47 @@
     const nuevos = clientes.filter(u => _mesKeyFromDate(new Date(u.creado_en || u.created_at || Date.now())) === targetKey).length;
     const peakHtml = id('adm-usr-peak-chart')?.innerHTML || '';
     const yoyHtml = id('adm-usr-yoy-chart')?.innerHTML || '';
+    const secHtml = id('adm-usr-sec-chart')?.innerHTML || '';
+    const promoList = _statsPromosMes(targetKey);
+    const maxP = Math.max(1, ...promoList.map(x => x.count));
+    const promoBars = promoList.length ? promoList.map(it => {
+      const w = Math.round((it.count / maxP) * 100);
+      return `<div class="pdf-bar-row"><div class="pdf-bar-top"><span>${it.lbl}</span><strong>${it.count} usuario(s)</strong></div><div class="pdf-bar-track"><div class="pdf-bar-fill" style="width:${w}%;background:#2563eb"></div></div></div>`;
+    }).join('') : '<div style="font-size:11.5px;color:#64748b">Sin registros por promoción en este mes.</div>';
 
     const bodyHtml = `
+      <style>${_pdfChartsCss()}</style>
       <div class="hdr-pdf">
         <div>
           <div style="font-size:19px;font-weight:800">Woltrol — Analítica de Usuarios (${_mesLabelFromKey(targetKey)})</div>
           <div style="font-size:11px;color:#475569">Generado el ${new Date().toLocaleDateString('es-MX')}</div>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px">
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">
         <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">CLIENTES VERIFICADOS</div><div style="font-size:16px;font-weight:800;margin-top:3px">${clientes.length}</div></div>
         <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">NUEVOS EN EL MES</div><div style="font-size:16px;font-weight:800;color:#2563eb;margin-top:3px">+${nuevos}</div></div>
         <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">PRO DE PAGA</div><div style="font-size:16px;font-weight:800;color:#059669;margin-top:3px">${clientes.filter(u=>_tipoPlan(u)==='pago').length}</div></div>
       </div>
-      <div style="font-size:13px;font-weight:700;margin-bottom:6px">Picos de Nuevos Usuarios</div>
-      <div style="background:#0f172a;padding:10px;border-radius:8px;margin-bottom:14px">${peakHtml}</div>
-      <div style="font-size:13px;font-weight:700;margin-bottom:6px">Comparativa Mensual y Anual</div>
-      <div>${yoyHtml}</div>`;
+      <div class="pdf-grid-2">
+        <div class="pdf-card">
+          <div class="pdf-sec-t">Gráfica de Picos: Nuevos Usuarios</div>
+          <div style="background:#0f172a;padding:8px;border-radius:6px">${peakHtml}</div>
+        </div>
+        <div class="pdf-card">
+          <div class="pdf-sec-t">Comparativa Vs Mes y Año Anterior</div>
+          ${yoyHtml}
+        </div>
+      </div>
+      <div class="pdf-grid-2">
+        <div class="pdf-card">
+          <div class="pdf-sec-t">Usuarios por Promoción</div>
+          ${promoBars}
+        </div>
+        <div class="pdf-card">
+          <div class="pdf-sec-t">Popularidad de Secciones</div>
+          ${secHtml}
+        </div>
+      </div>`;
     _abrirHojaImpresionAdmin(bodyHtml, `Woltrol-Usuarios-${targetKey}`);
   };
 

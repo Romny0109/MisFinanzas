@@ -1937,17 +1937,21 @@
     _completarTutorialWoltrol();
   };
 
-  function _completarTutorialWoltrol(){
+  async function _completarTutorialWoltrol(){
     _tourActive = false;
     _limpiarHighlightTour();
     const ov = document.getElementById('woltrol-tour-overlay');
     if(ov) ov.style.display = 'none';
     if(typeof CURRENT_USER !== 'undefined' && CURRENT_USER){
+      CURRENT_USER.tutorial_visto = true;
       localStorage.setItem('woltrol_tour_v9_' + CURRENT_USER.auth_id, '1');
+      try {
+        await supa.from('perfiles').update({ tutorial_visto: true }).eq('id', CURRENT_USER.auth_id);
+      } catch(_){}
     }
   }
 
-  // Reemplazar onboarding viejo: todas las secciones activas por defecto y lanzamiento del tutorial completo
+  // Reemplazar onboarding viejo: todas las secciones activas por defecto y lanzamiento del tutorial basado en BD
   window.mostrarOnboardingSiEsNecesario = function(){
     if(!S) return;
     S.secciones = { principal:true, servicios:true, extras:true, tdc:true, msi:true, deudas:true, otros:true, divisas:true, ahorro:true };
@@ -1958,9 +1962,16 @@
     }
     if(typeof CURRENT_USER !== 'undefined' && CURRENT_USER && CURRENT_USER.auth_id){
       const tourKey = 'woltrol_tour_v9_' + CURRENT_USER.auth_id;
-      if(!localStorage.getItem(tourKey)){
-        setTimeout(() => window.iniciarTutorialWoltrol(), 350);
+      if(CURRENT_USER.tutorial_visto === true){
+        localStorage.setItem(tourKey, '1');
+        return;
       }
+      if(localStorage.getItem(tourKey) === '1'){
+        CURRENT_USER.tutorial_visto = true;
+        supa.from('perfiles').update({ tutorial_visto: true }).eq('id', CURRENT_USER.auth_id).then(()=>{}).catch(()=>{});
+        return;
+      }
+      setTimeout(() => window.iniciarTutorialWoltrol(), 350);
     }
   };
 

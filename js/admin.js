@@ -1006,8 +1006,9 @@
   };
 
 
-  // ── WOLTROL v9.5: FÓRMULA EXACTA MP MÉXICO (IVA INCLUIDO), HISTÓRICO MENSUAL, GRÁFICAS Y PDF ──
+  // ── WOLTROL v9.6: ANALÍTICA VISUAL (PICOS, PASTEL, VS MES/AÑO ANTERIOR), REPORTES MENSUALES EN FILA Y PDF MÓVIL/PC ──
   const MESES_LARGO = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const MESES_CORTO = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
   let _selMesFin = '';
   let _selMesUsr = '';
   let _admHistMensual = [];
@@ -1018,6 +1019,18 @@
   function _mesLabelFromKey(key){
     const [y, m] = key.split('-');
     return `${MESES_LARGO[(parseInt(m,10)||1)-1]} ${y}`;
+  }
+  function _mesCortoFromKey(key){
+    const [y, m] = key.split('-');
+    return `${MESES_CORTO[(parseInt(m,10)||1)-1]} ${y.slice(2)}`;
+  }
+
+  function _clientesVerificados(){
+    return (_admPerfiles || []).filter(u =>
+      u.rol === 'user' &&
+      !u.baja_permanente &&
+      ((u.total_sesiones && Number(u.total_sesiones) > 0) || !!u.ultima_actividad)
+    );
   }
 
   function _calcComisionYNeto(p){
@@ -1032,10 +1045,8 @@
       const neto = Math.max(0, Number((bruto - com).toFixed(2)));
       return { bruto, comision: com, neto };
     }
-    // Fórmula exacta Mercado Pago México con 16% de IVA sobre comisión fija ($4.00 + IVA = $4.64) + tasa variable (3.49% + IVA = 4.0484%)
-    const comFijaConIva = 4.00 * 1.16;       // $4.64 MXN
-    const tasaVarConIva = 0.0349 * 1.16;     // 4.0484%
-    const comExacta = bruto <= 0 ? 0 : (comFijaConIva + bruto * tasaVarConIva);
+    // Fórmula exacta Mercado Pago México con 16% IVA ($4.00 + IVA = $4.64 fijo + 3.49% + IVA = 4.0484%)
+    const comExacta = bruto <= 0 ? 0 : (4.64 + bruto * 0.040484);
     const comRed = Math.min(bruto, Number(comExacta.toFixed(2)));
     const netoRed = Math.max(0, Number((bruto - comRed).toFixed(2)));
     return { bruto, comision: comRed, neto: netoRed };
@@ -1059,7 +1070,7 @@
     _pagosAcreditadosUnicos().forEach(p => {
       if(p.creado_en) keys.add(_mesKeyFromDate(new Date(p.creado_en)));
     });
-    (_admPerfiles || []).forEach(u => {
+    _clientesVerificados().forEach(u => {
       const f = u.creado_en || u.created_at;
       if(f) keys.add(_mesKeyFromDate(new Date(f)));
     });
@@ -1069,26 +1080,12 @@
     return Array.from(keys).sort().reverse();
   }
 
-  function _poblarSelectoresMes(){
-    const meses = _obtenerMesesDisponibles();
-    const ahoraKey = _mesKeyFromDate(new Date());
-    if(!_selMesFin || !meses.includes(_selMesFin)) _selMesFin = ahoraKey;
-    if(!_selMesUsr || !meses.includes(_selMesUsr)) _selMesUsr = ahoraKey;
-
-    ['adm-fin-mes-sel', 'adm-usr-mes-sel'].forEach(sid => {
-      const sel = id(sid);
-      if(!sel) return;
-      const cur = sid === 'adm-fin-mes-sel' ? _selMesFin : _selMesUsr;
-      sel.innerHTML = meses.map(k => `<option value="${k}" ${k===cur?'selected':''}>${_mesLabelFromKey(k)}${k===ahoraKey?' (Actual)':''}</option>`).join('');
-    });
-  }
-
-  window.admCambiarMesFinanzas = function(k){
+  window.admSeleccionarMesFinanzas = function(k){
     _selMesFin = k;
     admRenderFinanzas();
   };
 
-  window.admCambiarMesUsuarios = function(k){
+  window.admSeleccionarMesUsuarios = function(k){
     _selMesUsr = k;
     admRenderAnaliticaUsuarios();
   };
@@ -1115,12 +1112,186 @@
     };
   }
 
-  // Sincronizar snapshot mensual actual en admin_historial_mensual para histórico permanente
+  // ── GENERADORES DE GRÁFICAS SVG (PICOS, BARRAS COMPARATIVAS Y PASTEL) ──
+  function _renderSvgPeakChart(points){
+    if(!points.length) return '<div class="empty" style="padding:14px">Sin datos suficientes.</div>';
+    const W = 440, H = 155, padL = 30, padR = 18, padT = 20, padB = 28;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const maxV = Math.max(2, ...points.map(p => p.val));
+    const coords = points.map((p, i) => {
+      const x = points.length === 1 ? (padL + plotW / 2) : (padL + (i / (points.length - 1)) * plotW);
+      const y = padT + plotH - (p.val / maxV) * plotH;
+      return { ...p, x, y };
+    });
+    const poly = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+    const area = coords.length > 1
+      ? `${coords[0].x.toFixed(1)},${padT + plotH} ${poly} ${coords[coords.length-1].x.toFixed(1)},${padT + plotH}`
+      : '';
+    const gridLines = [0, 0.5, 1].map(f => {
+      const y = (padT + plotH - f * plotH).toFixed(1);
+      const val = Math.round(maxV * f);
+      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(148,163,184,0.16)" stroke-dasharray="3,3"/>
+              <text x="${padL - 6}" y="${Number(y) + 3}" fill="#64748B" font-size="9" text-anchor="end">${val}</text>`;
+    }).join('');
+
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
+      <defs>
+        <linearGradient id="woltrolPeakGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.0"/>
+        </linearGradient>
+      </defs>
+      ${gridLines}
+      ${area ? `<polygon points="${area}" fill="url(#woltrolPeakGrad)"/>` : ''}
+      ${coords.length > 1 ? `<polyline fill="none" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${poly}"/>` : ''}
+      ${coords.map(c => `
+        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="#0F172A" stroke="#38BDF8" stroke-width="2.5"/>
+        <text x="${c.x.toFixed(1)}" y="${(c.y - 8).toFixed(1)}" fill="#F8FAFC" font-size="10" font-weight="700" text-anchor="middle">${c.val}</text>
+        <text x="${c.x.toFixed(1)}" y="${H - 8}" fill="#94A3B8" font-size="9.5" text-anchor="middle">${c.lbl}</text>
+      `).join('')}
+    </svg>`;
+  }
+
+  function _renderComparisonBars(actLbl, actVal, prevMesLbl, prevMesVal, prevAnioLbl, prevAnioVal){
+    const maxV = Math.max(1, actVal, prevMesVal, prevAnioVal);
+    const diffMes = actVal - prevMesVal;
+    const diffAnio = actVal - prevAnioVal;
+    const items = [
+      { lbl: `${actLbl} (Seleccionado)`, val: actVal, col: '#10B981', badge: '' },
+      { lbl: `${prevMesLbl} (Mes anterior)`, val: prevMesVal, col: '#3B82F6', badge: `${diffMes >= 0 ? '+' : ''}${diffMes} vs mes ant.` },
+      { lbl: `${prevAnioLbl} (Año anterior)`, val: prevAnioVal, col: '#64748B', badge: `${diffAnio >= 0 ? '+' : ''}${diffAnio} vs año ant.` }
+    ];
+    return `<div style="display:flex;flex-direction:column;gap:10px;padding-top:4px">
+      ${items.map(it => {
+        const w = Math.round((it.val / maxV) * 100);
+        return `<div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+            <span style="color:var(--text2)">${it.lbl}</span>
+            <span style="font-family:var(--mono)"><strong>${it.val}</strong> ${it.badge ? `<span style="font-size:10.5px;color:${it.val <= actVal ? 'var(--green)' : 'var(--red)'}">(${it.badge})</span>` : ''}</span>
+          </div>
+          <div style="height:10px;background:var(--bg4);border-radius:5px;overflow:hidden">
+            <div style="height:100%;width:${w}%;background:${it.col};border-radius:5px"></div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  function _renderPromoPieChart(items, isCurrency=false){
+    const valid = items.filter(x => x.val > 0);
+    const palette = ['#6366F1', '#10B981', '#F59E0B', '#EC4899', '#38BDF8', '#A855F7'];
+    if(!valid.length){
+      return '<div class="empty" style="padding:14px">Aún no hay datos de promociones en este mes.</div>';
+    }
+    const tot = valid.reduce((a, x) => a + x.val, 0);
+    let degAcc = 0;
+    const stops = valid.map((it, idx) => {
+      const deg = idx === valid.length - 1 ? (360 - degAcc) : Math.round((it.val / tot) * 360);
+      const start = degAcc;
+      degAcc += deg;
+      return `${palette[idx % palette.length]} ${start}deg ${degAcc}deg`;
+    });
+    return `<div class="adm-donut-wrap">
+      <div class="adm-donut" style="width:116px;height:116px;background:conic-gradient(${stops.join(', ')})">
+        <div class="adm-donut-hole" style="width:72px;height:72px">
+          <div class="adm-donut-num" style="font-size:15px">${isCurrency ? mxn(tot) : tot}</div>
+          <div class="adm-donut-lbl" style="font-size:8.5px">Total</div>
+        </div>
+      </div>
+      <div class="adm-donut-legend">
+        ${valid.map((it, idx) => {
+          const pct = Math.round((it.val / tot) * 100);
+          return `<div class="adm-leg-row">
+            <div class="adm-leg-left"><span class="adm-leg-dot" style="background:${palette[idx % palette.length]}"></span><span>${it.lbl}</span></div>
+            <strong style="font-family:var(--mono)">${isCurrency ? mxn(it.val) : it.val} (${pct}%)</strong>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  }
+
+  // ── DASHBOARD GENERAL (SOLO CLIENTES VERIFICADOS + BRUTO Y GANANCIA TRAS COMISIÓN SIN GASTOS) ──
+  admRenderDashboard = function(){
+    const { pagosMes, brutoMes, comisionMes, netoRealCuenta } = _calcIngresosYGastosMes();
+    const clientes = _clientesVerificados();
+    const total = clientes.length;
+    let nPaga = 0, nCort = 0, nVit = 0, nFree = 0;
+    clientes.forEach(u => {
+      const t = _tipoPlan(u);
+      if(t === 'pago') nPaga++;
+      else if(t === 'cortesia') nCort++;
+      else if(t === 'vitalicio') nVit++;
+      else nFree++;
+    });
+
+    const ahora = Date.now(), d1 = 86400000;
+    let cHoy = 0, cSem = 0;
+    clientes.forEach(u => {
+      if(!u.ultima_actividad) return;
+      const diff = ahora - new Date(u.ultima_actividad).getTime();
+      if(diff <= d1) cHoy++;
+      else if(diff <= 7 * d1) cSem++;
+    });
+
+    if(id('adm-kpi-usr')) id('adm-kpi-usr').textContent = String(total);
+    if(id('adm-kpi-usr-sub')) id('adm-kpi-usr-sub').textContent = `${nFree} Free · ${nPaga} Pro · ${nCort} Cortesía`;
+    if(id('adm-kpi-hoy')) id('adm-kpi-hoy').textContent = String(cHoy);
+    if(id('adm-kpi-sem-sub')) id('adm-kpi-sem-sub').textContent = `${cHoy + cSem} en los últimos 7 días`;
+    if(id('adm-kpi-ing')) id('adm-kpi-ing').textContent = mxn(brutoMes);
+    if(id('adm-kpi-ing-sub')) id('adm-kpi-ing-sub').textContent = `${pagosMes.length} pago(s) · Sin comisión`;
+    if(id('adm-kpi-net')){
+      id('adm-kpi-net').textContent = mxn(netoRealCuenta);
+      id('adm-kpi-net').className = 'adm-kpi-v g';
+    }
+    if(id('adm-kpi-gas-sub')) id('adm-kpi-gas-sub').textContent = `Comisión MP: -${mxn(comisionMes)}`;
+
+    // Donut planes
+    const donut = id('adm-donut-plans');
+    const degPaga = total > 0 ? Math.round((nPaga / total) * 360) : 0;
+    const degCort = total > 0 ? Math.round(((nCort + nVit) / total) * 360) : 0;
+    if(donut){
+      donut.style.background = total > 0
+        ? `conic-gradient(#6366F1 0deg ${degPaga}deg, #F59E0B ${degPaga}deg ${degPaga + degCort}deg, #334155 ${degPaga + degCort}deg 360deg)`
+        : `conic-gradient(var(--bg4) 0deg 360deg)`;
+    }
+    if(id('adm-donut-total')) id('adm-donut-total').textContent = String(total);
+    if(id('adm-donut-legend')){
+      const pPaga = total ? Math.round((nPaga/total)*100) : 0;
+      const pCort = total ? Math.round(((nCort+nVit)/total)*100) : 0;
+      const pFree = total ? Math.max(0, 100 - pPaga - pCort) : 0;
+      id('adm-donut-legend').innerHTML = `
+        <div class="adm-leg-row"><div class="adm-leg-left"><span class="adm-leg-dot" style="background:#6366F1"></span><span>Pro de Paga</span></div><strong style="font-family:var(--mono)">${nPaga} (${pPaga}%)</strong></div>
+        <div class="adm-leg-row"><div class="adm-leg-left"><span class="adm-leg-dot" style="background:#F59E0B"></span><span>Cortesía / Vitalicio</span></div><strong style="font-family:var(--mono)">${nCort+nVit} (${pCort}%)</strong></div>
+        <div class="adm-leg-row"><div class="adm-leg-left"><span class="adm-leg-dot" style="background:#475569"></span><span>Plan Free</span></div><strong style="font-family:var(--mono)">${nFree} (${pFree}%)</strong></div>`;
+    }
+
+    // Secciones más usadas
+    const secBox = id('adm-sec-bars');
+    if(secBox){
+      const conteo = {};
+      clientes.forEach(u => {
+        const uso = u.secciones_uso || {};
+        Object.keys(uso).forEach(k => { conteo[k] = (conteo[k] || 0) + (parseInt(uso[k]) || 0); });
+      });
+      const nombres = { principal:'Principal', compras:'Compras TDC', tdc:'Tarjetas (TDC)', msi:'MSI', servicios:'Servicios', deudas:'Deudas y Tandas', otros:'Otros Gastos', ahorro:'Ahorro', extras:'Extras', divisas:'Divisas (USD)' };
+      const entries = Object.entries(conteo).sort((a, b) => b[1] - a[1]);
+      if(!entries.length){
+        secBox.innerHTML = '<div style="font-size:12px;color:var(--text3);padding:8px 0">Aún no hay visitas registradas de clientes.</div>';
+      } else {
+        const maxV = Math.max(1, entries[0][1]), totV = entries.reduce((a, x) => a + x[1], 0);
+        secBox.innerHTML = entries.map(([k, v]) => {
+          const w = Math.round((v / maxV) * 100), pct = Math.round((v / totV) * 100);
+          return `<div class="adm-bar-item"><div class="adm-bar-top"><span>${nombres[k] || k}</span><strong style="font-family:var(--mono)">${v} visitas (${pct}%)</strong></div><div class="adm-bar-track"><div class="adm-bar-fill" style="width:${w}%;background:var(--purple)"></div></div></div>`;
+        }).join('');
+      }
+    }
+  };
+
   async function _sincronizarSnapshotMensualActual(){
     try {
       const ahoraKey = _mesKeyFromDate(new Date());
       const fin = _calcIngresosYGastosMes(ahoraKey);
-      const clientes = _admPerfiles.filter(u => u.rol === 'user' && !u.baja_permanente && ((u.total_sesiones && Number(u.total_sesiones) > 0) || u.ultima_actividad));
+      const clientes = _clientesVerificados();
       const nuevosMes = clientes.filter(u => _mesKeyFromDate(new Date(u.creado_en || u.created_at || Date.now())) === ahoraKey).length;
       const activosMes = clientes.filter(u => u.ultima_actividad && _mesKeyFromDate(new Date(u.ultima_actividad)) === ahoraKey).length;
       let nPaga = 0, nCort = 0, nFree = 0;
@@ -1163,10 +1334,13 @@
     } catch(_){}
   }
 
+  // ── GASTOS Y VENTAS + FILA INFERIOR DE REPORTES MENSUALES + PROMOS RENTABILIDAD ──
   admRenderFinanzas = function(){
-    _poblarSelectoresMes();
+    const meses = _obtenerMesesDisponibles();
     const ahoraKey = _mesKeyFromDate(new Date());
-    const targetKey = _selMesFin || ahoraKey;
+    if(!_selMesFin || !meses.includes(_selMesFin)) _selMesFin = ahoraKey;
+    const targetKey = _selMesFin;
+
     const snap = targetKey !== ahoraKey ? _admHistMensual.find(h => h.mes_key === targetKey) : null;
     const calc = _calcIngresosYGastosMes(targetKey);
 
@@ -1185,38 +1359,56 @@
       id('adm-fin-net').className = 'adm-kpi-v ' + (neta >= 0 ? 'g' : 'r');
     }
 
-    // Gráfica histórica mensual de finanzas
-    const finChart = id('adm-fin-chart');
-    if(finChart){
-      const meses = _obtenerMesesDisponibles().slice(0, 6).reverse();
-      const series = meses.map(mk => {
-        if(mk === ahoraKey){
-          const c = _calcIngresosYGastosMes(mk);
-          return { key: mk, lbl: _mesLabelFromKey(mk), bruto: c.brutoMes, neto: c.netoRealCuenta, neta: c.neta };
-        }
-        const s = _admHistMensual.find(h => h.mes_key === mk);
+    // Gráficas de Promociones en Ganancias: más consumidas (pastel) + mayor vs menor ganancia
+    const promoStats = {};
+    calc.pagosMes.forEach(p => {
+      const pr = _admPromos.find(x => String(x.id) === String(p.promo_id));
+      const lbl = pr ? pr.titulo : 'Suscripción regular';
+      const c = _calcComisionYNeto(p);
+      if(!promoStats[lbl]) promoStats[lbl] = { lbl, count: 0, neto: 0, bruto: 0 };
+      promoStats[lbl].count += 1;
+      promoStats[lbl].neto += c.neto;
+      promoStats[lbl].bruto += c.bruto;
+    });
+    const promoList = Object.values(promoStats);
+    const pieFin = id('adm-fin-promos-pie');
+    if(pieFin) pieFin.innerHTML = _renderPromoPieChart(promoList.map(x => ({ lbl: x.lbl, val: x.count })), false);
+    const dashPromos = id('adm-dash-promos-pie');
+    if(dashPromos && pieFin) dashPromos.innerHTML = pieFin.innerHTML;
+
+    const profitBox = id('adm-fin-promos-profit');
+    if(profitBox){
+      if(!promoList.length){
+        profitBox.innerHTML = '<div class="empty" style="padding:14px">Aún no hay ventas con promoción en este mes.</div>';
+      } else {
+        const sorted = [...promoList].sort((a, b) => b.neto - a.neto);
+        const maxNeto = Math.max(1, sorted[0].neto);
+        profitBox.innerHTML = sorted.map((it, idx) => {
+          const w = Math.round((it.neto / maxNeto) * 100);
+          const tag = idx === 0 ? '<span class="badge g" style="font-size:9.5px">MAYOR GANANCIA</span>' : (idx === sorted.length - 1 && sorted.length > 1 ? '<span class="badge a" style="font-size:9.5px">MENOR GANANCIA</span>' : '');
+          return `<div class="adm-bar-item" style="margin-bottom:8px">
+            <div class="adm-bar-top"><span>${it.lbl} ${tag}</span><strong style="font-family:var(--mono);color:var(--green)">${mxn(it.neto)} (${it.count} ventas)</strong></div>
+            <div class="adm-bar-track"><div class="adm-bar-fill" style="width:${w}%;background:${idx===0?'var(--green)':'var(--blue)'}"></div></div>
+          </div>`;
+        }).join('');
+      }
+    }
+
+    // Fila inferior de Reportes Mensuales (por defecto solo mes actual si no hay pasados) con botón minimalista exportar
+    const rowFin = id('adm-fin-meses-row');
+    if(rowFin){
+      rowFin.innerHTML = meses.map(mk => {
+        const act = mk === targetKey;
         const c = _calcIngresosYGastosMes(mk);
-        return {
-          key: mk,
-          lbl: _mesLabelFromKey(mk),
-          bruto: s ? Number(s.bruto_mxn||0) : c.brutoMes,
-          neto: s ? Number(s.neto_cuenta_mxn||0) : c.netoRealCuenta,
-          neta: s ? Number(s.ganancia_neta_mxn||0) : c.neta
-        };
-      });
-      const maxVal = Math.max(1, ...series.map(x => Math.max(x.bruto, x.neto)));
-      finChart.innerHTML = series.map(s => {
-        const wBruto = Math.round((s.bruto / maxVal) * 100);
-        const wNeto = Math.round((s.neto / maxVal) * 100);
-        return `<div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px">
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px">
-            <strong>${s.lbl}</strong>
-            <span style="font-family:var(--mono);font-size:11.5px">Bruto: <strong style="color:var(--amber)">${mxn(s.bruto)}</strong> · En cuenta: <strong style="color:var(--blue)">${mxn(s.neto)}</strong> · Neta: <strong style="color:var(--green)">${mxn(s.neta)}</strong></span>
+        return `<div onclick="admSeleccionarMesFinanzas('${mk}')" style="min-width:230px;background:${act?'rgba(79,142,247,.12)':'var(--bg3)'};border:1px solid ${act?'var(--blue)':'var(--border)'};border-radius:10px;padding:10px 12px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0">
+          <div>
+            <div style="font-size:12.5px;font-weight:700;color:var(--text)">${_mesLabelFromKey(mk)} ${mk===ahoraKey?'<span class="badge g" style="font-size:9px">ACTUAL</span>':''}</div>
+            <div style="font-size:11px;color:var(--text2);font-family:var(--mono);margin-top:2px">Bruto: ${mxn(c.brutoMes)} · Neta: ${mxn(c.neta)}</div>
           </div>
-          <div style="display:flex;flex-direction:column;gap:4px">
-            <div style="height:6px;background:var(--bg4);border-radius:4px;overflow:hidden"><div style="height:100%;width:${wBruto}%;background:var(--amber)"></div></div>
-            <div style="height:6px;background:var(--bg4);border-radius:4px;overflow:hidden"><div style="height:100%;width:${wNeto}%;background:var(--green)"></div></div>
-          </div>
+          <button type="button" onclick="event.stopPropagation();admExportarReporteFinanzasPdf('${mk}')" title="Exportar PDF de ${_mesLabelFromKey(mk)}" style="background:var(--bg2);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:5px 8px;font-size:11px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            PDF
+          </button>
         </div>`;
       }).join('');
     }
@@ -1262,68 +1454,63 @@
     }
   };
 
+  // ── ANALÍTICA DE USUARIOS: PICOS, VS MES ANTERIOR, VS AÑO ANTERIOR, PASTEL PROMOS Y FILA MENSUAL ──
   function admRenderAnaliticaUsuarios(){
-    _poblarSelectoresMes();
+    const meses = _obtenerMesesDisponibles();
     const ahoraKey = _mesKeyFromDate(new Date());
-    const targetKey = _selMesUsr || ahoraKey;
-    const clientesActivos = _admPerfiles.filter(u => u.rol === 'user' && !u.baja_permanente && ((u.total_sesiones && Number(u.total_sesiones) > 0) || u.ultima_actividad));
+    if(!_selMesUsr || !meses.includes(_selMesUsr)) _selMesUsr = ahoraKey;
+    const targetKey = _selMesUsr;
+    const clientesActivos = _clientesVerificados();
 
-    const meses = _obtenerMesesDisponibles().slice(0, 6).reverse();
-    const growthSeries = meses.map(mk => {
+    // 1. Gráfica de Picos (Nuevos usuarios por mes)
+    const ultimos6 = meses.slice(0, 6).reverse();
+    const peakPoints = ultimos6.map(mk => {
       const nuevos = clientesActivos.filter(u => _mesKeyFromDate(new Date(u.creado_en || u.created_at || Date.now())) === mk).length;
-      const snap = _admHistMensual.find(h => h.mes_key === mk);
+      const snap = mk !== ahoraKey ? _admHistMensual.find(h => h.mes_key === mk) : null;
       return {
         key: mk,
-        lbl: _mesLabelFromKey(mk),
-        nuevos: snap && mk !== ahoraKey ? Number(snap.nuevos_mes || nuevos) : nuevos,
-        total: snap && mk !== ahoraKey ? Number(snap.total_clientes || clientesActivos.length) : clientesActivos.length
+        lbl: _mesCortoFromKey(mk),
+        val: snap ? Number(snap.nuevos_mes || nuevos) : nuevos
       };
     });
+    const peakSvg = _renderSvgPeakChart(peakPoints);
+    if(id('adm-usr-peak-chart')) id('adm-usr-peak-chart').innerHTML = peakSvg;
+    if(id('adm-dash-peak-chart')) id('adm-dash-peak-chart').innerHTML = peakSvg;
 
-    const gChart = id('adm-usr-growth-chart');
-    if(gChart){
-      const maxN = Math.max(1, ...growthSeries.map(x => x.nuevos));
-      gChart.innerHTML = growthSeries.map((s, idx) => {
-        const prev = idx > 0 ? growthSeries[idx - 1].nuevos : s.nuevos;
-        const diff = s.nuevos - prev;
-        const trend = idx === 0 ? '' : (diff >= 0 ? `<span style="color:var(--green)">▲ +${diff}</span>` : `<span style="color:var(--red)">▼ ${diff}</span>`);
-        const pct = Math.round((s.nuevos / maxN) * 100);
-        return `<div class="adm-bar-item" style="margin-bottom:8px">
-          <div class="adm-bar-top"><span>${s.lbl} ${trend}</span><strong style="font-family:var(--mono)">+${s.nuevos} nuevos (Total: ${s.total})</strong></div>
-          <div class="adm-bar-track"><div class="adm-bar-fill" style="width:${pct}%;background:${diff < 0 && idx > 0 ? 'var(--red)' : 'var(--blue)'}"></div></div>
-        </div>`;
-      }).join('');
+    // 2. Comparativa Vs Mes Anterior y Vs Año Anterior
+    const [ty, tm] = targetKey.split('-').map(Number);
+    const prevMesDate = new Date(ty, tm - 2, 1);
+    const prevAnioDate = new Date(ty - 1, tm - 1, 1);
+    const prevMesKey = _mesKeyFromDate(prevMesDate);
+    const prevAnioKey = _mesKeyFromDate(prevAnioDate);
+
+    const countNuevos = (mk) => {
+      const snap = mk !== ahoraKey ? _admHistMensual.find(h => h.mes_key === mk) : null;
+      if(snap) return Number(snap.nuevos_mes || 0);
+      return clientesActivos.filter(u => _mesKeyFromDate(new Date(u.creado_en || u.created_at || Date.now())) === mk).length;
+    };
+    const compHtml = _renderComparisonBars(
+      _mesLabelFromKey(targetKey), countNuevos(targetKey),
+      _mesLabelFromKey(prevMesKey), countNuevos(prevMesKey),
+      _mesLabelFromKey(prevAnioKey), countNuevos(prevAnioKey)
+    );
+    if(id('adm-usr-yoy-chart')) id('adm-usr-yoy-chart').innerHTML = compHtml;
+    if(id('adm-dash-yoy-chart')) id('adm-dash-yoy-chart').innerHTML = compHtml;
+
+    // 3. Pastel de Promociones (con qué promoción entraron más usuarios)
+    const pagosMes = _pagosAcreditadosUnicos().filter(p => _mesKeyFromDate(new Date(p.creado_en)) === targetKey);
+    const promoUsuarios = {};
+    pagosMes.forEach(p => {
+      const pr = _admPromos.find(x => String(x.id) === String(p.promo_id));
+      const lbl = pr ? pr.titulo : 'Registro directo / regular';
+      promoUsuarios[lbl] = (promoUsuarios[lbl] || 0) + 1;
+    });
+    const pieUsr = id('adm-usr-promos-pie');
+    if(pieUsr){
+      pieUsr.innerHTML = _renderPromoPieChart(Object.entries(promoUsuarios).map(([lbl, val]) => ({ lbl, val })), false);
     }
 
-    const dashGrowth = id('adm-dash-growth-bars');
-    if(dashGrowth && gChart) dashGrowth.innerHTML = gChart.innerHTML;
-
-    // Rendimiento por Promoción
-    const pChart = id('adm-usr-promos-chart');
-    if(pChart){
-      const pagosMes = _pagosAcreditadosUnicos().filter(p => _mesKeyFromDate(new Date(p.creado_en)) === targetKey);
-      const conteo = {};
-      pagosMes.forEach(p => {
-        const pr = _admPromos.find(x => String(x.id) === String(p.promo_id));
-        const name = pr ? pr.titulo : 'Suscripción regular';
-        conteo[name] = (conteo[name] || 0) + 1;
-      });
-      const entries = Object.entries(conteo).sort((a, b) => b[1] - a[1]);
-      if(!entries.length){
-        pChart.innerHTML = '<div class="empty" style="padding:14px">Sin conversiones con promo registradas en este mes.</div>';
-      } else {
-        const maxP = Math.max(1, entries[0][1]);
-        pChart.innerHTML = entries.map(([lbl, v]) => {
-          const w = Math.round((v / maxP) * 100);
-          return `<div class="adm-bar-item" style="margin-bottom:8px">
-            <div class="adm-bar-top"><span>${lbl}</span><strong style="font-family:var(--mono)">${v} usuario(s)</strong></div>
-            <div class="adm-bar-track"><div class="adm-bar-fill" style="width:${w}%;background:var(--amber)"></div></div>
-          </div>`;
-        }).join('');
-      }
-    }
-
-    // Popularidad de secciones en el mes
+    // 4. Popularidad de secciones
     const sChart = id('adm-usr-sec-chart');
     if(sChart){
       const snap = targetKey !== ahoraKey ? _admHistMensual.find(h => h.mes_key === targetKey) : null;
@@ -1339,19 +1526,84 @@
       if(!entries.length){
         sChart.innerHTML = '<div class="empty" style="padding:14px">Sin visitas registradas en este mes.</div>';
       } else {
-        const maxV = Math.max(1, entries[0][1]);
-        const totV = entries.reduce((a, x) => a + x[1], 0);
+        const maxV = Math.max(1, entries[0][1]), totV = entries.reduce((a, x) => a + x[1], 0);
         sChart.innerHTML = entries.map(([k, v]) => {
           const w = Math.round((v / maxV) * 100), pct = Math.round((v / totV) * 100);
           return `<div class="adm-bar-item"><div class="adm-bar-top"><span>${nombres[k] || k}</span><strong style="font-family:var(--mono)">${v} visitas (${pct}%)</strong></div><div class="adm-bar-track"><div class="adm-bar-fill" style="width:${w}%;background:var(--purple)"></div></div></div>`;
         }).join('');
       }
     }
+
+    // 5. Fila inferior de reportes mensuales de usuarios con botón minimalista exportar
+    const rowUsr = id('adm-usr-meses-row');
+    if(rowUsr){
+      rowUsr.innerHTML = meses.map(mk => {
+        const act = mk === targetKey;
+        const nNuevos = countNuevos(mk);
+        return `<div onclick="admSeleccionarMesUsuarios('${mk}')" style="min-width:230px;background:${act?'rgba(79,142,247,.12)':'var(--bg3)'};border:1px solid ${act?'var(--blue)':'var(--border)'};border-radius:10px;padding:10px 12px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0">
+          <div>
+            <div style="font-size:12.5px;font-weight:700;color:var(--text)">${_mesLabelFromKey(mk)} ${mk===ahoraKey?'<span class="badge g" style="font-size:9px">ACTUAL</span>':''}</div>
+            <div style="font-size:11px;color:var(--text2);font-family:var(--mono);margin-top:2px">+${nNuevos} nuevos · Total: ${clientesActivos.length}</div>
+          </div>
+          <button type="button" onclick="event.stopPropagation();admExportarReporteUsuariosPdf('${mk}')" title="Exportar PDF de ${_mesLabelFromKey(mk)}" style="background:var(--bg2);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:5px 8px;font-size:11px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            PDF
+          </button>
+        </div>`;
+      }).join('');
+    }
   }
 
-  // Exportar PDF de Finanzas con gráficas
-  window.admExportarReporteFinanzasPdf = async function(){
-    const targetKey = _selMesFin || _mesKeyFromDate(new Date());
+  // ── EXPORTACIÓN PDF MULTIPLATAFORMA (iOS SAFARI/PWA + ANDROID + WINDOWS/MAC) ──
+  async function _generarPdfAdminCrossPlatform(bodyHtml, filename){
+    if(typeof window.html2pdf !== 'undefined'){
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:0;top:0;width:720px;background:#ffffff;color:#0f172a;z-index:-9999;opacity:0;pointer-events:none;padding:18px;font-family:system-ui,sans-serif;';
+      host.innerHTML = bodyHtml;
+      document.body.appendChild(host);
+      try {
+        const blob = await window.html2pdf().set({
+          margin: [8, 8, 8, 8],
+          filename,
+          image: { type: 'jpeg', quality: 0.96 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', width: 720, windowWidth: 720 },
+          jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
+        }).from(host).outputPdf('blob');
+
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const isMobile = isIOS || /Android/i.test(navigator.userAgent);
+        if(isMobile && navigator.share && typeof File !== 'undefined'){
+          const file = new File([blob], filename, { type: 'application/pdf' });
+          if(navigator.canShare && navigator.canShare({ files: [file] })){
+            await navigator.share({ files: [file], title: filename });
+            host.remove();
+            return;
+          }
+        }
+        const url = URL.createObjectURL(blob);
+        if(isIOS){
+          window.location.href = url;
+        } else {
+          const a = document.createElement('a');
+          a.href = url; a.download = filename;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 15000);
+        }
+        host.remove();
+        return;
+      } catch(_){
+        host.remove();
+      }
+    }
+    const win = window.open('', '_blank');
+    if(win){
+      win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${filename}</title></head><body style="font-family:system-ui,sans-serif;padding:20px">${bodyHtml}<script>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+      win.document.close();
+    }
+  }
+
+  window.admExportarReporteFinanzasPdf = async function(mesKeyArg = null){
+    const targetKey = mesKeyArg || _selMesFin || _mesKeyFromDate(new Date());
     const calc = _calcIngresosYGastosMes(targetKey);
     const snap = targetKey !== _mesKeyFromDate(new Date()) ? _admHistMensual.find(h => h.mes_key === targetKey) : null;
     const bruto = snap ? Number(snap.bruto_mxn || 0) : calc.brutoMes;
@@ -1362,78 +1614,53 @@
 
     const rowsHtml = calc.pagosMes.map(p => {
       const c = _calcComisionYNeto(p);
-      return `<tr><td>${p.email}</td><td>${p.plan.toUpperCase()} (${p.periodo})</td><td style="text-align:right">${mxn(c.bruto)}</td><td style="text-align:right;color:#b45309">-${mxn(c.comision)}</td><td style="text-align:right;color:#059669;font-weight:700">${mxn(c.neto)}</td></tr>`;
-    }).join('') || '<tr><td colspan="5" style="text-align:center;color:#64748b">Sin pagos en este mes</td></tr>';
+      return `<tr><td style="padding:7px;border-bottom:1px solid #e2e8f0">${p.email}</td><td style="padding:7px;border-bottom:1px solid #e2e8f0">${p.plan.toUpperCase()} (${p.periodo})</td><td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:right">${mxn(c.bruto)}</td><td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:right;color:#b45309">-${mxn(c.comision)}</td><td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:right;color:#059669;font-weight:700">${mxn(c.neto)}</td></tr>`;
+    }).join('') || '<tr><td colspan="5" style="padding:10px;text-align:center;color:#64748b">Sin pagos acreditados en este mes</td></tr>';
 
-    const win = window.open('', '_blank');
-    if(!win){ alert('Activa las ventanas emergentes para generar el PDF.'); return; }
-    win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Reporte Finanzas Woltrol — ${_mesLabelFromKey(targetKey)}</title>
-      <style>
-        body{font-family:system-ui,sans-serif;padding:24px;color:#0f172a;background:#fff}
-        h1{font-size:20px;margin-bottom:4px} .sub{color:#475569;font-size:12px;margin-bottom:18px}
-        .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
-        .box{border:1px solid #cbd5e1;border-radius:8px;padding:10px}
-        .lbl{font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700}
-        .val{font-size:18px;font-weight:800;margin-top:4px}
-        table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
-        th,td{border-bottom:1px solid #e2e8f0;padding:8px;text-align:left}
-        th{background:#f8fafc;font-size:10px;text-transform:uppercase;color:#475569}
-        @media print{.no-print{display:none}}
-      </style></head><body>
-      <button class="no-print" onclick="window.print()" style="float:right;padding:8px 14px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer">Guardar PDF / Imprimir</button>
-      <h1>Woltrol — Reporte Financiero (${_mesLabelFromKey(targetKey)})</h1>
-      <div class="sub">Generado el ${new Date().toLocaleDateString('es-MX')}</div>
-      <div class="grid">
-        <div class="box"><div class="lbl">Bruto Sin Comisión</div><div class="val">${mxn(bruto)}</div></div>
-        <div class="box"><div class="lbl">Neto En Cuenta (-Com MP)</div><div class="val" style="color:#2563eb">${mxn(neto)}</div></div>
-        <div class="box"><div class="lbl">Gastos Operativos</div><div class="val" style="color:#dc2626">${mxn(gas)}</div></div>
-        <div class="box"><div class="lbl">Ganancia Neta Real</div><div class="val" style="color:#059669">${mxn(neta)}</div></div>
+    const bodyHtml = `
+      <div style="border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:14px">
+        <div style="font-size:19px;font-weight:800">Woltrol — Reporte Financiero (${_mesLabelFromKey(targetKey)})</div>
+        <div style="font-size:11px;color:#475569">Generado el ${new Date().toLocaleDateString('es-MX')}</div>
       </div>
-      <h3>Detalle de Ventas Acreditadas</h3>
-      <table><thead><tr><th>Usuario</th><th>Plan</th><th style="text-align:right">Bruto</th><th style="text-align:right">Comisión MP</th><th style="text-align:right">Neto Cuenta</th></tr></thead><tbody>${rowsHtml}</tbody></table>
-    </body></html>`);
-    win.document.close();
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px">
+        <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">BRUTO SIN COMISIÓN</div><div style="font-size:16px;font-weight:800;margin-top:3px">${mxn(bruto)}</div></div>
+        <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">NETO EN CUENTA (-MP)</div><div style="font-size:16px;font-weight:800;color:#2563eb;margin-top:3px">${mxn(neto)}</div></div>
+        <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">GASTOS OPERATIVOS</div><div style="font-size:16px;font-weight:800;color:#dc2626;margin-top:3px">${mxn(gas)}</div></div>
+        <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">GANANCIA NETA REAL</div><div style="font-size:16px;font-weight:800;color:#059669;margin-top:3px">${mxn(neta)}</div></div>
+      </div>
+      <div style="font-size:13px;font-weight:700;margin-bottom:6px">Detalle de Ventas Acreditadas</div>
+      <table style="width:100%;border-collapse:collapse;font-size:11.5px">
+        <thead><tr style="background:#f8fafc"><th style="padding:7px;text-align:left">Usuario</th><th style="padding:7px;text-align:left">Plan</th><th style="padding:7px;text-align:right">Bruto</th><th style="padding:7px;text-align:right">Comisión MP</th><th style="padding:7px;text-align:right">Neto Cuenta</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>`;
+    await _generarPdfAdminCrossPlatform(bodyHtml, `Woltrol-Finanzas-${targetKey}.pdf`);
   };
 
-  // Exportar PDF de Analítica de Usuarios con gráficas
-  window.admExportarReporteUsuariosPdf = function(){
-    const targetKey = _selMesUsr || _mesKeyFromDate(new Date());
-    const clientes = _admPerfiles.filter(u => u.rol === 'user' && !u.baja_permanente && ((u.total_sesiones && Number(u.total_sesiones) > 0) || u.ultima_actividad));
+  window.admExportarReporteUsuariosPdf = async function(mesKeyArg = null){
+    const targetKey = mesKeyArg || _selMesUsr || _mesKeyFromDate(new Date());
+    const clientes = _clientesVerificados();
     const nuevos = clientes.filter(u => _mesKeyFromDate(new Date(u.creado_en || u.created_at || Date.now())) === targetKey).length;
-    const secHtml = id('adm-usr-sec-chart')?.innerHTML || '';
-    const growthHtml = id('adm-usr-growth-chart')?.innerHTML || '';
+    const peakHtml = id('adm-usr-peak-chart')?.innerHTML || '';
+    const yoyHtml = id('adm-usr-yoy-chart')?.innerHTML || '';
 
-    const win = window.open('', '_blank');
-    if(!win){ alert('Activa las ventanas emergentes para generar el PDF.'); return; }
-    win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Analítica Usuarios Woltrol — ${_mesLabelFromKey(targetKey)}</title>
-      <style>
-        body{font-family:system-ui,sans-serif;padding:24px;color:#0f172a;background:#fff}
-        h1{font-size:20px;margin-bottom:4px} .sub{color:#475569;font-size:12px;margin-bottom:18px}
-        .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
-        .box{border:1px solid #cbd5e1;border-radius:8px;padding:10px}
-        .lbl{font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700}
-        .val{font-size:18px;font-weight:800;margin-top:4px}
-        .adm-bar-item{margin-bottom:8px}
-        .adm-bar-top{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px}
-        .adm-bar-track{height:8px;background:#e2e8f0;border-radius:4px;overflow:hidden}
-        .adm-bar-fill{height:100%;background:#4f46e5}
-        @media print{.no-print{display:none}}
-      </style></head><body>
-      <button class="no-print" onclick="window.print()" style="float:right;padding:8px 14px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer">Guardar PDF / Imprimir</button>
-      <h1>Woltrol — Analítica de Usuarios (${_mesLabelFromKey(targetKey)})</h1>
-      <div class="sub">Generado el ${new Date().toLocaleDateString('es-MX')}</div>
-      <div class="grid">
-        <div class="box"><div class="lbl">Total Clientes Verificados</div><div class="val">${clientes.length}</div></div>
-        <div class="box"><div class="lbl">Nuevos en ${_mesLabelFromKey(targetKey)}</div><div class="val" style="color:#2563eb">+${nuevos}</div></div>
-        <div class="box"><div class="lbl">Pro de Paga</div><div class="val" style="color:#059669">${clientes.filter(u=>_tipoPlan(u)==='pago').length}</div></div>
+    const bodyHtml = `
+      <div style="border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:14px">
+        <div style="font-size:19px;font-weight:800">Woltrol — Analítica de Usuarios (${_mesLabelFromKey(targetKey)})</div>
+        <div style="font-size:11px;color:#475569">Generado el ${new Date().toLocaleDateString('es-MX')}</div>
       </div>
-      <h3>Crecimiento Mensual</h3>${growthHtml}
-      <h3 style="margin-top:16px">Popularidad de Secciones</h3>${secHtml}
-    </body></html>`);
-    win.document.close();
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px">
+        <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">CLIENTES VERIFICADOS</div><div style="font-size:16px;font-weight:800;margin-top:3px">${clientes.length}</div></div>
+        <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">NUEVOS EN EL MES</div><div style="font-size:16px;font-weight:800;color:#2563eb;margin-top:3px">+${nuevos}</div></div>
+        <div style="border:1px solid #cbd5e1;border-radius:8px;padding:9px"><div style="font-size:9px;color:#64748b;font-weight:700">PRO DE PAGA</div><div style="font-size:16px;font-weight:800;color:#059669;margin-top:3px">${clientes.filter(u=>_tipoPlan(u)==='pago').length}</div></div>
+      </div>
+      <div style="font-size:13px;font-weight:700;margin-bottom:6px">Picos de Nuevos Usuarios</div>
+      <div style="background:#0f172a;padding:10px;border-radius:8px;margin-bottom:14px">${peakHtml}</div>
+      <div style="font-size:13px;font-weight:700;margin-bottom:6px">Comparativa Mensual y Anual</div>
+      <div>${yoyHtml}</div>`;
+    await _generarPdfAdminCrossPlatform(bodyHtml, `Woltrol-Usuarios-${targetKey}.pdf`);
   };
 
-  // Filtrar no verificados del conteo activo principal y darles su propio chip
+  // Filtrar no verificados del conteo activo principal
   const _origRenderUsuarios = window.admRenderUsuarios;
   window.admRenderUsuarios = function(){
     const tbody = id('adm-clientes-tbody'); if(!tbody) return;
@@ -1485,6 +1712,7 @@
       _renderAnunciosAdmin();
       _renderOpinionesAdmin();
       await _sincronizarSnapshotMensualActual();
+      admRenderDashboard();
       admRenderFinanzas();
       admRenderAnaliticaUsuarios();
     } catch(_){}

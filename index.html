@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="img/woltrol-wolf.png">
 <link rel="apple-touch-icon" sizes="180x180" href="img/woltrol-apple-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/main.css?v=9.5">
+<link rel="stylesheet" href="css/main.css?v=9.6">
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 
@@ -950,8 +950,19 @@
           <div class="adm-kpis">
             <div class="adm-kpi"><div class="adm-kpi-l">Total Clientes</div><div class="adm-kpi-v a" id="adm-kpi-usr">0</div><div class="adm-kpi-s" id="adm-kpi-usr-sub">0 Free · 0 Pro</div></div>
             <div class="adm-kpi"><div class="adm-kpi-l">Activos Hoy</div><div class="adm-kpi-v g" id="adm-kpi-hoy">0</div><div class="adm-kpi-s" id="adm-kpi-sem-sub">0 esta semana</div></div>
-            <div class="adm-kpi"><div class="adm-kpi-l">Ingresos del Mes</div><div class="adm-kpi-v b" id="adm-kpi-ing">$0.00</div><div class="adm-kpi-s" id="adm-kpi-ing-sub">0 pagos aprobados</div></div>
-            <div class="adm-kpi"><div class="adm-kpi-l">Ganancia Neta Real</div><div class="adm-kpi-v g" id="adm-kpi-net">$0.00</div><div class="adm-kpi-s" id="adm-kpi-gas-sub">Gastos: $0.00/mes</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Ingresos Brutos (Mes)</div><div class="adm-kpi-v a" id="adm-kpi-ing">$0.00</div><div class="adm-kpi-s" id="adm-kpi-ing-sub">Total cobrado antes de MP</div></div>
+            <div class="adm-kpi"><div class="adm-kpi-l">Ganancia Tras Comisión</div><div class="adm-kpi-v g" id="adm-kpi-net">$0.00</div><div class="adm-kpi-s" id="adm-kpi-gas-sub">Descontando comisión MP</div></div>
+          </div>
+
+          <div class="adm-grid-2" style="margin-bottom:14px">
+            <div class="card" style="margin-bottom:0">
+              <div class="card-hdr"><span>Picos de Nuevos Usuarios por Mes</span></div>
+              <div id="adm-dash-peak-chart"></div>
+            </div>
+            <div class="card" style="margin-bottom:0">
+              <div class="card-hdr"><span>Comparativa Mensual y Anual</span></div>
+              <div id="adm-dash-yoy-chart"></div>
+            </div>
           </div>
 
           <div class="adm-grid-2" style="margin-bottom:14px">
@@ -969,51 +980,42 @@
             </div>
 
             <div class="card" style="margin-bottom:0">
-              <div class="card-hdr"><span>Frecuencia de Uso (Última apertura)</span></div>
-              <div id="adm-freq-bars" class="adm-bars-list"></div>
+              <div class="card-hdr"><span>Promociones Top (Más Consumidas / Ganancia)</span></div>
+              <div id="adm-dash-promos-pie"></div>
             </div>
           </div>
 
-          <div class="adm-grid-2">
-            <div class="card" style="margin-bottom:0">
-              <div class="card-hdr">
-                <span>Secciones más usadas de la app</span>
-                <span style="font-size:11px;color:var(--text3);text-transform:none;font-weight:500">Basado en aperturas</span>
-              </div>
-              <div id="adm-sec-bars" class="adm-bars-list"></div>
+          <div class="card">
+            <div class="card-hdr">
+              <span>Secciones más usadas de la app</span>
+              <span style="font-size:11px;color:var(--text3);text-transform:none;font-weight:500">Basado en aperturas de clientes verificados</span>
             </div>
-            <div class="card" style="margin-bottom:0">
-              <div class="card-hdr">
-                <span>Tendencia de Nuevos Usuarios por Mes</span>
-                <span style="font-size:11px;color:var(--text3);text-transform:none;font-weight:500">Comparativa mensual</span>
-              </div>
-              <div id="adm-dash-growth-bars" class="adm-bars-list"></div>
-            </div>
+            <div id="adm-sec-bars" class="adm-bars-list"></div>
           </div>
         </div>
 
         <!-- ══ TAB 2: GASTOS PROPIOS Y VENTAS ══ -->
         <div class="adm-pane" id="apane-finanzas" style="display:none">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-            <div style="display:flex;align-items:center;gap:8px">
-              <span style="font-size:12px;font-weight:700;color:var(--text2)">Mes a consultar:</span>
-              <select class="fi" id="adm-fin-mes-sel" onchange="admCambiarMesFinanzas(this.value)" style="width:auto;min-width:190px;padding:6px 10px;font-size:12.5px"></select>
-            </div>
-            <button type="button" class="btn btn-p btn-sm" onclick="admExportarReporteFinanzasPdf()">Exportar Reporte Finanzas PDF</button>
-          </div>
           <div class="adm-kpis">
             <div class="adm-kpi"><div class="adm-kpi-l">Ingresos Brutos (Sin Comisión)</div><div class="adm-kpi-v a" id="adm-fin-bruto">$0.00</div><div class="adm-kpi-s">Total vendido antes de MP</div></div>
             <div class="adm-kpi"><div class="adm-kpi-l">Ingreso Real (Sin Comisión MP)</div><div class="adm-kpi-v b" id="adm-fin-ing">$0.00</div><div class="adm-kpi-s" id="adm-fin-com-sub">Comisión MP: -$0.00</div></div>
             <div class="adm-kpi"><div class="adm-kpi-l">Gastos App / Mes</div><div class="adm-kpi-v r" id="adm-fin-gas">$0.00</div><div class="adm-kpi-s">Corte mensual estimado</div></div>
             <div class="adm-kpi"><div class="adm-kpi-l">Ganancia Neta Real</div><div class="adm-kpi-v g" id="adm-fin-net">$0.00</div><div class="adm-kpi-s">Después de comisión y gastos</div></div>
           </div>
-          <div class="card" style="margin-bottom:14px">
-            <div class="card-hdr"><span>Histórico de Ganancias y Ventas por Mes</span></div>
-            <div id="adm-fin-chart" style="display:flex;flex-direction:column;gap:8px"></div>
+
+          <div class="adm-grid-2" style="margin-bottom:14px">
+            <div class="card" style="margin-bottom:0">
+              <div class="card-hdr"><span>Promociones Más Consumidas (Pastel)</span></div>
+              <div id="adm-fin-promos-pie"></div>
+            </div>
+            <div class="card" style="margin-bottom:0">
+              <div class="card-hdr"><span>Rentabilidad por Promoción (Mayor vs Menor Ganancia)</span></div>
+              <div id="adm-fin-promos-profit"></div>
+            </div>
           </div>
 
-          <div class="adm-grid-2">
-            <div class="card">
+          <div class="adm-grid-2" style="margin-bottom:14px">
+            <div class="card" style="margin-bottom:0">
               <div class="card-hdr"><span>Gastos propios de la app</span></div>
               <div class="frow">
                 <div class="fg"><div class="fl">Concepto</div><input class="fi" id="adm-g-concepto" placeholder="Ej. Dominio, Resend, Sueldo"></div>
@@ -1036,22 +1038,24 @@
               <div id="adm-gastos-list" style="margin-top:10px"></div>
             </div>
 
-            <div class="card">
+            <div class="card" style="margin-bottom:0">
               <div class="card-hdr"><span>Historial de ventas / pagos</span></div>
               <div id="adm-pagos-list"></div>
             </div>
           </div>
+
+          <!-- Div inferior en fila con los reportes mensuales y botón minimalista de exportar -->
+          <div class="card">
+            <div class="card-hdr">
+              <span>Reportes Mensuales de Finanzas</span>
+              <span style="font-size:11px;color:var(--text3);text-transform:none;font-weight:500">Haz clic en un mes para verlo o exportarlo</span>
+            </div>
+            <div id="adm-fin-meses-row" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:6px"></div>
+          </div>
         </div>
 
-        <!-- ══ TAB 3: USUARIOS (CONTEOS + SUPER FILTROS + TABLA COMPLETA) ══ -->
+        <!-- ══ TAB 3: USUARIOS (CONTEOS + GRÁFICAS DE PICOS + SUPER FILTROS + REPORTES MENSUALES) ══ -->
         <div class="adm-pane" id="apane-usuarios" style="display:none">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-            <div style="display:flex;align-items:center;gap:8px">
-              <span style="font-size:12px;font-weight:700;color:var(--text2)">Mes analítico:</span>
-              <select class="fi" id="adm-usr-mes-sel" onchange="admCambiarMesUsuarios(this.value)" style="width:auto;min-width:190px;padding:6px 10px;font-size:12.5px"></select>
-            </div>
-            <button type="button" class="btn btn-p btn-sm" onclick="admExportarReporteUsuariosPdf()">Exportar Analítica Usuarios PDF</button>
-          </div>
           <div class="adm-kpis adm-kpis-5">
             <div class="adm-kpi"><div class="adm-kpi-l">Total Clientes</div><div class="adm-kpi-v" id="adm-u-tot">0</div></div>
             <div class="adm-kpi"><div class="adm-kpi-l">Pro de Paga</div><div class="adm-kpi-v b" id="adm-u-paga">0</div></div>
@@ -1062,18 +1066,24 @@
 
           <div class="adm-grid-2" style="margin-bottom:14px">
             <div class="card" style="margin-bottom:0">
-              <div class="card-hdr"><span>Crecimiento Mensual (Nuevos vs Actuales)</span></div>
-              <div id="adm-usr-growth-chart"></div>
+              <div class="card-hdr"><span>Gráfica de Picos — Nuevos Usuarios por Mes</span></div>
+              <div id="adm-usr-peak-chart"></div>
             </div>
             <div class="card" style="margin-bottom:0">
-              <div class="card-hdr"><span>Rendimiento por Promoción / Origen</span></div>
-              <div id="adm-usr-promos-chart"></div>
+              <div class="card-hdr"><span>Comparación: Vs Mes Anterior y Vs Año Anterior</span></div>
+              <div id="adm-usr-yoy-chart"></div>
             </div>
           </div>
 
-          <div class="card" style="margin-bottom:14px">
-            <div class="card-hdr"><span>Popularidad de Secciones (Mes seleccionado)</span></div>
-            <div id="adm-usr-sec-chart" class="adm-bars-list"></div>
+          <div class="adm-grid-2" style="margin-bottom:14px">
+            <div class="card" style="margin-bottom:0">
+              <div class="card-hdr"><span>¿Con qué promoción entraron más usuarios? (Pastel)</span></div>
+              <div id="adm-usr-promos-pie"></div>
+            </div>
+            <div class="card" style="margin-bottom:0">
+              <div class="card-hdr"><span>Popularidad de Secciones (Mes seleccionado)</span></div>
+              <div id="adm-usr-sec-chart" class="adm-bars-list"></div>
+            </div>
           </div>
 
           <div class="card">
@@ -1111,6 +1121,15 @@
                 <tbody id="adm-clientes-tbody"></tbody>
               </table>
             </div>
+          </div>
+
+          <!-- Div inferior en fila con reportes mensuales de usuarios + botón minimalista exportar -->
+          <div class="card" style="margin-top:14px">
+            <div class="card-hdr">
+              <span>Reportes Mensuales de Usuarios y Analítica</span>
+              <span style="font-size:11px;color:var(--text3);text-transform:none;font-weight:500">Haz clic en un mes para consultarlo o exportarlo</span>
+            </div>
+            <div id="adm-usr-meses-row" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:6px"></div>
           </div>
         </div>
 
@@ -2519,10 +2538,10 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="js/main.js?v=9.5"></script>
-<script src="js/auth.js?v=9.5"></script>
-<script src="js/v4.js?v=9.5"></script>
-<script src="js/admin.js?v=9.5"></script>
+<script src="js/main.js?v=9.6"></script>
+<script src="js/auth.js?v=9.6"></script>
+<script src="js/v4.js?v=9.6"></script>
+<script src="js/admin.js?v=9.6"></script>
 
 <script>
 if ('serviceWorker' in navigator) {

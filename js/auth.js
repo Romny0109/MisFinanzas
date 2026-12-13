@@ -263,7 +263,7 @@ async function resolverUsuarioYEntrar(session, desdeLoginManual=false){
 
   const { data: perfil } = await supa
     .from('perfiles')
-    .select('nombre,apellido,telefono,tema,rol,plan,plan_origen,plan_vence_el,plan_vitalicio,activo,baja_permanente,codigo_referido')
+    .select('nombre,apellido,telefono,tema,rol,plan,plan_origen,plan_vence_el,plan_vitalicio,activo,baja_permanente,codigo_referido,tutorial_visto,creado_en')
     .eq('id', authUser.id)
     .maybeSingle();
 
@@ -295,6 +295,8 @@ async function resolverUsuarioYEntrar(session, desdeLoginManual=false){
     plan_origen: (perfil && perfil.plan_origen) || ((perfil && perfil.plan_vitalicio) ? 'vitalicio' : ((perfil && perfil.plan === 'pro') ? 'pago' : 'free')),
     plan_vitalicio: !!(perfil && perfil.plan_vitalicio),
     codigo_referido: (perfil && perfil.codigo_referido) || '',
+    tutorial_visto: !!(perfil && perfil.tutorial_visto),
+    creado_en: (perfil && perfil.creado_en) || authUser.created_at || null,
     nacimiento: (legacyUser && legacyUser.nacimiento) || '',
     activo: true
   };
@@ -918,4 +920,29 @@ window.procesarRecuperacion = async function(){
       _setAuthMsg('', 'Ingresa el código que enviamos a tu correo para terminar de migrar tus datos.');
     }
   }
+})();
+
+
+// ── AUTO-ACTUALIZACIÓN DE VERSIÓN SIN CACHÉ TRABADA ──────
+(async function checkWoltrolAppVersion(){
+  try {
+    const CLIENT_VER = '9.6';
+    const { data } = await supa.from('admin_config_precios').select('app_version').eq('id', 1).maybeSingle();
+    const serverVer = data && data.app_version ? String(data.app_version) : CLIENT_VER;
+    const savedVer = localStorage.getItem('woltrol_client_ver');
+    if(savedVer && savedVer !== serverVer){
+      localStorage.setItem('woltrol_client_ver', serverVer);
+      if('caches' in window){
+        const ks = await caches.keys();
+        await Promise.all(ks.map(k => caches.delete(k)));
+      }
+      if('serviceWorker' in navigator){
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+      window.location.reload();
+      return;
+    }
+    localStorage.setItem('woltrol_client_ver', serverVer);
+  } catch(_){}
 })();

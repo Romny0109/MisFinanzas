@@ -1542,8 +1542,7 @@ input:-webkit-autofill:focus{
   position: fixed;
   inset: 0;
   z-index: 99990;
-  background: rgba(5, 8, 17, 0.72);
-  backdrop-filter: blur(2px);
+  background: rgba(5, 8, 17, 0.45);
   display: none;
   align-items: flex-end;
   justify-content: center;
@@ -1566,6 +1565,9 @@ input:-webkit-autofill:focus{
   z-index: 99995;
 }
 .woltrol-tour-highlight {
+  position: relative !important;
+  z-index: 99992 !important;
+  background: var(--bg3) !important;
   outline: 2px solid var(--blue) !important;
   box-shadow: 0 0 0 6px rgba(79, 142, 247, 0.35) !important;
   border-radius: 10px;

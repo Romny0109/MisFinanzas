@@ -407,6 +407,7 @@ function mostrarApp(desdeLoginManual=false){
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app-wrapper').style.display = '';
   mostrarBannerPwaSiAplica();
+  if(typeof cargarBannerPromoUsuario === 'function') cargarBannerPromoUsuario();
   if(desdeLoginManual) ofrecerBiometriaPrimerInicio();
   else verificarBloqueoBiometricoAlEntrar();
   if(CURRENT_USER){
@@ -473,7 +474,7 @@ document.addEventListener('click', e=>{
 });
 
 // ── FASE 2: PERFIL (4 PESTAÑAS), BIOMETRÍA, SOPORTE Y PWA ──
-const WOLTROL_VERSION = 'v6.1';
+const WOLTROL_VERSION = 'v7.0';
 let _bioUnlockedThisSession = false;
 
 function _esMovil(){
@@ -777,6 +778,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   _deferredPwaPrompt = e;
   mostrarBannerPwaSiAplica();
+  if(typeof cargarBannerPromoUsuario === 'function') cargarBannerPromoUsuario();
 });
 
 function mostrarBannerPwaSiAplica(){
@@ -811,11 +813,7 @@ window.ocultarBannerPwa = function(){
   if(id('pwa-install-bar')) id('pwa-install-bar').style.display = 'none';
 };
 
-// Placeholder limpio para Fase 3 (Panel Admin)
-window.abrirAdmin = function(){
-  if(!CURRENT_USER || (CURRENT_USER.rol !== 'superadmin' && CURRENT_USER.rol !== 'admin')) return;
-  alert('👑 Acceso Superadmin verificado. El Panel de Administración completo (Modo Admin) se activará en la Fase 3.');
-};
+// abrirAdmin() ahora vive en js/admin.js (Fase 3)
 
 // ── RECUPERACIÓN REAL POR CORREO ─────────────────────────
 window.abrirRecuperarPass = function(){

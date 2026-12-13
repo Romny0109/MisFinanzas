@@ -9,13 +9,22 @@
 <title>Woltrol — Control Financiero</title>
 <link rel="icon" type="image/png" href="img/woltrol-wolf.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/main.css?v=5.5">
+<link rel="stylesheet" href="css/main.css?v=6.0">
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
 <body>
 <!-- ══ SPLASH INICIAL ══ -->
 <div id="splash-init" style="position:fixed;inset:0;background:var(--bg);z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-family:'DM Sans',system-ui,sans-serif"><img src="img/woltrol-wolf.png" alt="Woltrol" style="width:68px;height:68px;image-rendering:pixelated"><div style="font-size:22px;font-weight:800;color:var(--text)"><span style="color:var(--blue);font-family:'Silkscreen',monospace">Woltrol</span></div><div style="width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite"></div></div>
+<!-- ══ PANTALLA DE BLOQUEO BIOMÉTRICO (SOLO MÓVIL) ══ -->
+<div id="bio-lock-screen" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:99990;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:'DM Sans',system-ui,sans-serif">
+  <img src="img/woltrol-wolf.png" alt="Woltrol" style="width:78px;height:78px;image-rendering:pixelated;margin-bottom:12px;filter:drop-shadow(0 0 14px rgba(79,142,247,.35))">
+  <div style="font-family:'Silkscreen',monospace;font-size:24px;font-weight:700;color:var(--blue);margin-bottom:6px">Woltrol</div>
+  <div style="font-size:13px;color:var(--text2);margin-bottom:24px" id="bio-lock-user">Desbloquea para ver tus finanzas</div>
+  <button type="button" onclick="desbloquearConBiometria()" class="btn btn-p" style="padding:12px 24px;font-size:14px;border-radius:12px">Desbloquear con Face ID / Huella</button>
+  <button type="button" onclick="cerrarSesion()" style="background:none;border:none;color:var(--text3);font-size:12px;margin-top:16px;cursor:pointer">Usar otra cuenta</button>
+  <div id="bio-lock-err" style="display:none;color:var(--red);font-size:12px;margin-top:12px"></div>
+</div>
 <!-- ══ PANTALLA DE LOGIN / REGISTRO / OTP / MIGRACIÓN ══ -->
 <div id="login-screen" style="
   display:none;position:fixed;inset:0;
@@ -211,6 +220,16 @@
     <div class="alert pending" id="cobro-alert">
       <div class="alert-dot"></div>
       <span id="cobro-txt">Cargando...</span>
+    </div>
+    <div id="pwa-install-bar" style="display:none;margin-bottom:10px;padding:9px 12px;border-radius:10px;background:rgba(79,142,247,.12);border:1px solid rgba(79,142,247,.3);align-items:center;justify-content:space-between;gap:10px">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0">
+        <img src="img/woltrol-wolf.png" alt="Woltrol" style="width:24px;height:24px;image-rendering:pixelated;flex-shrink:0">
+        <div style="font-size:11.5px;color:var(--text);line-height:1.3"><strong>Instala Woltrol</strong><br><span style="color:var(--text2);font-size:10.5px">Acceso rápido en tu pantalla de inicio</span></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+        <button type="button" onclick="instalarPwaMovil()" class="btn btn-p btn-sm" style="padding:5px 10px;font-size:11px">Instalar</button>
+        <button type="button" onclick="ocultarBannerPwa()" style="background:none;border:none;color:var(--text3);font-size:16px;cursor:pointer;padding:0 4px">×</button>
+      </div>
     </div>
   </div>
 
@@ -1432,20 +1451,123 @@
   </div>
 </div>
 
-<!-- Administrar cuenta -->
+<!-- Administrar cuenta (Fase 2: Perfil 4 pestañas, Biometría, Plan y Soporte) -->
 <div class="overlay" id="m-cuenta">
+  <div class="modal" style="max-width:540px">
+    <div class="m-handle"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div class="m-title" style="margin-bottom:0">Mi Perfil</div>
+      <span id="perfil-plan-badge" class="badge b">FREE</span>
+    </div>
+
+    <!-- Pestañas del perfil -->
+    <div class="perfil-tabs" id="perfil-tabs">
+      <button type="button" class="ptab on" data-ptab="datos" onclick="switchPerfilTab('datos')">Mis datos</button>
+      <button type="button" class="ptab" data-ptab="seguridad" onclick="switchPerfilTab('seguridad')">Seguridad</button>
+      <button type="button" class="ptab" data-ptab="plan" onclick="switchPerfilTab('plan')">Mi Plan</button>
+      <button type="button" class="ptab" data-ptab="soporte" onclick="switchPerfilTab('soporte')">Soporte</button>
+    </div>
+
+    <!-- TAB 1: MIS DATOS -->
+    <div class="ptab-pane on" id="ptab-datos">
+      <div class="frow">
+        <div class="fg"><div class="fl">Nombre</div><input class="fi" id="cuenta-nombre" placeholder="Tu nombre"></div>
+        <div class="fg"><div class="fl">Apellido</div><input class="fi" id="cuenta-apellido" placeholder="Tu apellido"></div>
+      </div>
+      <div class="frow"><div class="fg"><div class="fl">Correo electrónico</div><input class="fi" type="email" id="cuenta-email" readonly style="opacity:.7;cursor:not-allowed"></div></div>
+      <div class="frow">
+        <div class="fg"><div class="fl">Teléfono (opcional)</div><input class="fi" type="tel" id="cuenta-telefono" placeholder="Ej. 998 123 4567"></div>
+        <div class="fg"><div class="fl">Fecha de nacimiento</div><input class="fi" type="date" id="cuenta-nacimiento"></div>
+      </div>
+      <div class="m-footer">
+        <button class="btn btn-g" style="flex:1" onclick="closeModal('m-cuenta')">Cerrar</button>
+        <button class="btn btn-p" style="flex:2" onclick="guardarCuentaDatos()">Guardar datos</button>
+      </div>
+    </div>
+
+    <!-- TAB 2: SEGURIDAD Y BIOMETRÍA -->
+    <div class="ptab-pane" id="ptab-seguridad" style="display:none">
+      <div class="sec-l" style="margin-top:0">Cambiar contraseña</div>
+      <div class="frow"><div class="fg"><div class="fl">Nueva contraseña (mín. 6 caracteres)</div><input class="fi" type="password" id="cuenta-pass" placeholder="••••••••"></div></div>
+      <div class="frow"><div class="fg"><div class="fl">Confirmar nueva contraseña</div><input class="fi" type="password" id="cuenta-pass2" placeholder="••••••••"></div></div>
+      <button type="button" class="btn btn-p btn-sm" style="width:100%;justify-content:center;margin-bottom:14px" onclick="guardarCuentaPassword()">Actualizar contraseña</button>
+
+      <!-- Biometría (solo visible en celulares) -->
+      <div id="bio-config-box" style="display:none;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div>
+            <div style="font-size:13px;font-weight:700;color:var(--text)">Face ID / Huella dactilar</div>
+            <div style="font-size:11px;color:var(--text2);margin-top:2px" id="bio-status-txt">Actívalo para desbloquear Woltrol en 1 segundo desde este celular.</div>
+          </div>
+          <div class="tog" id="tog-bio" onclick="toggleBiometriaMovil()"><div class="tog-dot"></div></div>
+        </div>
+      </div>
+      <div id="bio-pc-note" style="display:none;font-size:11px;color:var(--text3);background:var(--bg3);padding:10px 12px;border-radius:8px;border:1px solid var(--border)">
+        El desbloqueo con Face ID / Huella está disponible únicamente al abrir Woltrol desde tu celular (iPhone o Android). En computadora sigues entrando con tu contraseña.
+      </div>
+
+      <div class="m-footer">
+        <button class="btn btn-g" style="flex:1" onclick="closeModal('m-cuenta')">Cerrar</button>
+      </div>
+    </div>
+
+    <!-- TAB 3: MI PLAN Y CUPONES -->
+    <div class="ptab-pane" id="ptab-plan" style="display:none">
+      <div style="background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text3)">Tu plan actual</div>
+          <span id="plan-card-badge" class="badge b">FREE</span>
+        </div>
+        <div id="plan-card-title" style="font-size:18px;font-weight:800;color:var(--text)">Woltrol Free</div>
+        <div id="plan-card-desc" style="font-size:12px;color:var(--text2);margin-top:4px;line-height:1.4">Control financiero personal sincronizado en la nube.</div>
+      </div>
+
+      <div class="sec-l">¿Tienes un cupón?</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <input class="fi" id="cupon-inp" placeholder="Ej. WOLTROLPRO" style="text-transform:uppercase">
+        <button type="button" class="btn btn-p btn-sm" onclick="canjearCuponUI()">Aplicar</button>
+      </div>
+      <div id="cupon-msg" style="display:none;font-size:11.5px;margin-bottom:10px"></div>
+
+      <div class="m-footer">
+        <button class="btn btn-g" style="flex:1" onclick="closeModal('m-cuenta')">Cerrar</button>
+      </div>
+    </div>
+
+    <!-- TAB 4: SOPORTE (TICKETS) -->
+    <div class="ptab-pane" id="ptab-soporte" style="display:none">
+      <div style="font-size:12px;color:var(--text2);margin-bottom:10px;line-height:1.4">
+        ¿Encontraste un fallo o tienes una duda? Envíanos un ticket y te responderemos aquí mismo.
+      </div>
+      <div class="frow"><div class="fg"><div class="fl">Asunto</div><input class="fi" id="sup-asunto" placeholder="Ej. Error al guardar una compra TDC"></div></div>
+      <div class="frow"><div class="fg"><div class="fl">Describe qué pasó</div><textarea class="fi" id="sup-mensaje" rows="3" placeholder="Cuéntanos con detalle qué estabas haciendo..." style="resize:vertical"></textarea></div></div>
+      <div id="sup-msg" style="display:none;font-size:12px;margin-bottom:8px"></div>
+      <button type="button" id="btn-sup-send" class="btn btn-p" style="width:100%;justify-content:center;margin-bottom:14px" onclick="enviarTicketSoporte()">Enviar ticket de soporte</button>
+
+      <div class="sec-l">Mis tickets recientes</div>
+      <div id="sup-tickets-list" style="max-height:190px;overflow-y:auto">
+        <div class="empty" style="padding:14px">Sin tickets enviados aún.</div>
+      </div>
+
+      <div class="m-footer">
+        <button class="btn btn-g" style="flex:1" onclick="closeModal('m-cuenta')">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Guía Instalación iOS (Safari) -->
+<div class="overlay" id="m-pwa-ios">
   <div class="modal">
     <div class="m-handle"></div>
-    <div class="m-title">Administrar cuenta</div>
-    <div class="frow"><div class="fg"><div class="fl">Nombre</div><input class="fi" id="cuenta-nombre" placeholder="Tu nombre"></div></div>
-    <div class="frow"><div class="fg"><div class="fl">Apellido</div><input class="fi" id="cuenta-apellido" placeholder="Tu apellido"></div></div>
-    <div class="frow"><div class="fg"><div class="fl">Correo electrónico (para recuperación)</div><input class="fi" type="email" id="cuenta-email" placeholder="correo@ejemplo.com"></div></div>
-    <div class="frow"><div class="fg"><div class="fl">Fecha de nacimiento</div><input class="fi" type="date" id="cuenta-nacimiento"></div></div>
-    <div class="frow"><div class="fg"><div class="fl">Nueva contraseña (dejar vacío para no cambiar)</div><input class="fi" type="password" id="cuenta-pass" placeholder="••••••••"></div></div>
-    <div class="frow"><div class="fg"><div class="fl">Confirmar contraseña</div><input class="fi" type="password" id="cuenta-pass2" placeholder="••••••••"></div></div>
+    <div class="m-title">Instalar Woltrol en iPhone</div>
+    <div style="font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:14px">
+      1. Toca el botón <strong>Compartir</strong> (el cuadrito con la flecha hacia arriba) en la barra inferior de Safari.<br>
+      2. Desliza hacia abajo y selecciona <strong>"Agregar a inicio"</strong>.<br>
+      3. Toca <strong>Agregar</strong> arriba a la derecha. ¡Listo!
+    </div>
     <div class="m-footer">
-      <button class="btn btn-g" style="flex:1" onclick="closeModal('m-cuenta')">Cancelar</button>
-      <button class="btn btn-p" style="flex:2" onclick="guardarCuenta()">Guardar</button>
+      <button class="btn btn-p" style="flex:1;justify-content:center" onclick="closeModal('m-pwa-ios')">Entendido</button>
     </div>
   </div>
 </div>
@@ -1609,8 +1731,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="js/main.js?v=5.5"></script>
-<script src="js/auth.js?v=5.5"></script>
-<script src="js/v4.js?v=5.5"></script>
+<script src="js/main.js?v=6.0"></script>
+<script src="js/auth.js?v=6.0"></script>
+<script src="js/v4.js?v=6.0"></script>
 </body>
 </html>

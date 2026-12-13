@@ -250,9 +250,16 @@ async function resolverUsuarioYEntrar(session){
 
   const { data: perfil } = await supa
     .from('perfiles')
-    .select('nombre,tema')
+    .select('nombre,apellido,telefono,tema,rol,plan,plan_vence_el,plan_vitalicio,activo')
     .eq('id', authUser.id)
     .maybeSingle();
+
+  if(perfil && perfil.activo === false){
+    await supa.auth.signOut();
+    mostrarPantallaLogin();
+    _setAuthMsg('Tu cuenta está suspendida. Contacta a soporte en hola@woltrol.com.');
+    return;
+  }
 
   UID = legacyUser ? legacyUser.id : authUser.id;
   CURRENT_USER = {
@@ -261,8 +268,12 @@ async function resolverUsuarioYEntrar(session){
     email: authUser.email,
     username: (legacyUser && legacyUser.username) || authUser.email.split('@')[0],
     nombre: (perfil && perfil.nombre) || (legacyUser && legacyUser.nombre) || authUser.user_metadata?.nombre || '',
-    apellido: (legacyUser && legacyUser.apellido) || '',
-    rol: (legacyUser && legacyUser.rol) || 'user',
+    apellido: (perfil && perfil.apellido) || (legacyUser && legacyUser.apellido) || '',
+    telefono: (perfil && perfil.telefono) || '',
+    rol: (perfil && perfil.rol) || 'user',
+    plan: (perfil && perfil.plan) || 'free',
+    plan_vence_el: (perfil && perfil.plan_vence_el) || null,
+    plan_vitalicio: !!(perfil && perfil.plan_vitalicio),
     nacimiento: (legacyUser && legacyUser.nacimiento) || '',
     activo: true
   };
@@ -367,10 +378,13 @@ function mostrarApp(){
   if(splash) splash.style.display='none';
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app-wrapper').style.display = '';
+  mostrarBannerPwaSiAplica();
+  verificarBloqueoBiometricoAlEntrar();
   if(CURRENT_USER){
     const displayName = `${CURRENT_USER.nombre||''} ${CURRENT_USER.apellido||''}`.trim() || CURRENT_USER.username;
     if(id('profile-name-hdr')) id('profile-name-hdr').textContent = displayName;
-    if(id('admin-menu-item')) id('admin-menu-item').style.display = 'none';
+    const esAdmin = CURRENT_USER.rol === 'superadmin' || CURRENT_USER.rol === 'admin';
+    if(id('admin-menu-item')) id('admin-menu-item').style.display = esAdmin ? 'block' : 'none';
     const el = document.getElementById('sb-user-info');
     if(el) el.innerHTML = `
       <div style="position:relative;padding:8px 8px 0;border-top:1px solid var(--border);margin-top:auto">
@@ -384,8 +398,9 @@ function mostrarApp(){
           </div>
         </button>
         <div id="sb-profile-menu" style="display:none;position:absolute;bottom:60px;left:8px;right:8px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.3);overflow:hidden;z-index:100">
-          <button onclick="abrirCuenta()" class="pm-item">Administrar cuenta</button>
+          <button onclick="abrirCuenta()" class="pm-item">Mi Perfil</button>
           <button onclick="abrirConfig()" class="pm-item">Configuración</button>
+          ${esAdmin ? '<button onclick="abrirAdmin()" class="pm-item" style="color:var(--amber)">Panel de admin</button>' : ''}
           <div style="border-top:1px solid var(--border);margin:4px 0"></div>
           <button onclick="cerrarSesion()" class="pm-item" style="color:var(--red)">Cerrar sesión</button>
         </div>
@@ -428,38 +443,325 @@ document.addEventListener('click', e=>{
   });
 });
 
-// ── ADMINISTRAR CUENTA ───────────────────────────────────
-window.abrirCuenta = function(){
-  openModal('m-cuenta');
-  if(CURRENT_USER){
-    if(id('cuenta-nombre')) id('cuenta-nombre').value = CURRENT_USER.nombre||'';
-    if(id('cuenta-apellido')) id('cuenta-apellido').value = CURRENT_USER.apellido||'';
-    if(id('cuenta-email')){ id('cuenta-email').value = CURRENT_USER.email||''; id('cuenta-email').readOnly = true; }
-    if(id('cuenta-nacimiento')) id('cuenta-nacimiento').value = CURRENT_USER.nacimiento||'';
-  }
+// ── FASE 2: PERFIL (4 PESTAÑAS), BIOMETRÍA, SOPORTE Y PWA ──
+const WOLTROL_VERSION = 'v6.0';
+let _bioUnlockedThisSession = false;
+
+function _esMovil(){
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function _detectarDispositivo(){
+  const ua = navigator.userAgent || '';
+  if(/iPhone/i.test(ua)) return 'iPhone';
+  if(/iPad/i.test(ua)) return 'iPad';
+  if(/Android/i.test(ua)) return 'Android';
+  if(/Windows/i.test(ua)) return 'Windows PC';
+  if(/Mac/i.test(ua)) return 'Mac';
+  return 'Web';
+}
+
+window.switchPerfilTab = function(tab){
+  document.querySelectorAll('.ptab').forEach(b => b.classList.toggle('on', b.dataset.ptab === tab));
+  document.querySelectorAll('.ptab-pane').forEach(p => {
+    const active = p.id === 'ptab-' + tab;
+    p.style.display = active ? 'block' : 'none';
+    p.classList.toggle('on', active);
+  });
+  if(tab === 'soporte') cargarMisTicketsSoporte();
+  if(tab === 'seguridad') actualizarEstadoBiometriaUI();
 };
 
-window.guardarCuenta = async function(){
+window.abrirCuenta = function(tabInicial='datos'){
+  openModal('m-cuenta');
+  if(CURRENT_USER){
+    if(id('cuenta-nombre')) id('cuenta-nombre').value = CURRENT_USER.nombre || '';
+    if(id('cuenta-apellido')) id('cuenta-apellido').value = CURRENT_USER.apellido || '';
+    if(id('cuenta-email')) id('cuenta-email').value = CURRENT_USER.email || '';
+    if(id('cuenta-telefono')) id('cuenta-telefono').value = CURRENT_USER.telefono || '';
+    if(id('cuenta-nacimiento')) id('cuenta-nacimiento').value = CURRENT_USER.nacimiento || '';
+
+    const esPro = CURRENT_USER.plan === 'pro' || CURRENT_USER.plan_vitalicio;
+    const planLbl = CURRENT_USER.plan_vitalicio ? 'PRO VITALICIO' : (esPro ? 'PRO' : 'FREE');
+    const badgeCls = esPro ? 'badge g' : 'badge b';
+    if(id('perfil-plan-badge')){ id('perfil-plan-badge').textContent = planLbl; id('perfil-plan-badge').className = badgeCls; }
+    if(id('plan-card-badge')){ id('plan-card-badge').textContent = planLbl; id('plan-card-badge').className = badgeCls; }
+    if(id('plan-card-title')) id('plan-card-title').textContent = esPro ? 'Woltrol Pro' : 'Woltrol Free';
+    if(id('plan-card-desc')){
+      if(CURRENT_USER.rol === 'superadmin') id('plan-card-desc').textContent = 'Cuenta Superadmin con acceso Pro vitalicio.';
+      else if(CURRENT_USER.plan_vitalicio) id('plan-card-desc').textContent = 'Tienes acceso Pro vitalicio sin fecha de vencimiento.';
+      else if(esPro && CURRENT_USER.plan_vence_el) id('plan-card-desc').textContent = 'Tu suscripción Pro está activa hasta el ' + new Date(CURRENT_USER.plan_vence_el).toLocaleDateString('es-MX') + '.';
+      else id('plan-card-desc').textContent = 'Plan gratuito activo. Próximamente podrás mejorar a Woltrol Pro desde aquí.';
+    }
+  }
+  switchPerfilTab(tabInicial);
+};
+
+window.guardarCuentaDatos = async function(){
   if(!CURRENT_USER) return;
-  const nombre = id('cuenta-nombre').value.trim();
-  const apellido = id('cuenta-apellido').value.trim();
-  const pass = id('cuenta-pass').value;
-  const pass2 = id('cuenta-pass2').value;
-  if(pass && pass !== pass2){ alert('Las contraseñas no coinciden'); return; }
-  if(pass && pass.length < 6){ alert('La contraseña debe tener al menos 6 caracteres'); return; }
+  const nombre = (id('cuenta-nombre')?.value || '').trim();
+  const apellido = (id('cuenta-apellido')?.value || '').trim();
+  const telefono = (id('cuenta-telefono')?.value || '').trim();
+  const nacimiento = id('cuenta-nacimiento')?.value || '';
 
   CURRENT_USER.nombre = nombre;
   CURRENT_USER.apellido = apellido;
-  const fullName = `${nombre} ${apellido}`.trim();
-  await supa.from('perfiles').update({ nombre: fullName }).eq('id', CURRENT_USER.auth_id);
-  if(pass){
-    const { error } = await supa.auth.updateUser({ password: pass });
-    if(error){ alert('Error al cambiar contraseña: ' + error.message); return; }
-  }
+  CURRENT_USER.telefono = telefono;
+  CURRENT_USER.nacimiento = nacimiento;
+
+  const { error } = await supa.from('perfiles').update({
+    nombre, apellido, telefono
+  }).eq('id', CURRENT_USER.auth_id);
+
+  if(error){ alert('Error al guardar perfil: ' + error.message); return; }
   mostrarApp();
-  id('cuenta-pass').value=''; id('cuenta-pass2').value='';
-  closeModal('m-cuenta');
-  alert('¡Datos actualizados correctamente!');
+  alert('✅ Datos actualizados correctamente.');
+};
+
+window.guardarCuentaPassword = async function(){
+  const pass = id('cuenta-pass')?.value || '';
+  const pass2 = id('cuenta-pass2')?.value || '';
+  if(!pass){ alert('Escribe tu nueva contraseña.'); return; }
+  if(pass !== pass2){ alert('Las contraseñas no coinciden.'); return; }
+  if(pass.length < 6){ alert('La contraseña debe tener al menos 6 caracteres.'); return; }
+
+  const { error } = await supa.auth.updateUser({ password: pass });
+  if(error){ alert('Error al cambiar contraseña: ' + error.message); return; }
+  id('cuenta-pass').value = '';
+  id('cuenta-pass2').value = '';
+  alert('✅ Contraseña actualizada con éxito.');
+};
+
+window.canjearCuponUI = function(){
+  const code = (id('cupon-inp')?.value || '').trim().toUpperCase();
+  const msg = id('cupon-msg');
+  if(!msg) return;
+  msg.style.display = 'block';
+  if(!code){
+    msg.style.color = 'var(--amber)';
+    msg.textContent = 'Escribe un código de cupón primero.';
+    return;
+  }
+  msg.style.color = 'var(--blue)';
+  msg.textContent = 'El canje de cupones se activará junto con los cobros de la Fase 4.';
+};
+
+// ── BIOMETRÍA MÓVIL (WebAuthn: Face ID / Huella) ─────────
+function _bioKey(){ return CURRENT_USER ? ('woltrol_bio_' + CURRENT_USER.auth_id) : null; }
+
+function actualizarEstadoBiometriaUI(){
+  const box = id('bio-config-box');
+  const pcNote = id('bio-pc-note');
+  const tog = id('tog-bio');
+  const txt = id('bio-status-txt');
+  if(!box || !pcNote) return;
+
+  const soportaWebAuthn = !!(window.PublicKeyCredential && navigator.credentials);
+  if(!_esMovil() || !soportaWebAuthn){
+    box.style.display = 'none';
+    pcNote.style.display = 'block';
+    return;
+  }
+  box.style.display = 'block';
+  pcNote.style.display = 'none';
+  const activo = !!localStorage.getItem(_bioKey());
+  if(tog) tog.classList.toggle('on', activo);
+  if(txt) txt.textContent = activo
+    ? 'Activado: Woltrol pedirá tu Face ID / Huella al abrir la app en este celular.'
+    : 'Actívalo para desbloquear Woltrol en 1 segundo desde este celular.';
+}
+
+window.toggleBiometriaMovil = async function(){
+  if(!CURRENT_USER || !_esMovil()) return;
+  const key = _bioKey();
+  if(localStorage.getItem(key)){
+    localStorage.removeItem(key);
+    actualizarEstadoBiometriaUI();
+    alert('Desbloqueo biométrico desactivado en este dispositivo.');
+    return;
+  }
+  try {
+    const challenge = new Uint8Array(32);
+    crypto.getRandomValues(challenge);
+    const userIdBytes = new TextEncoder().encode(CURRENT_USER.auth_id);
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge,
+        rp: { name: 'Woltrol', id: window.location.hostname },
+        user: {
+          id: userIdBytes,
+          name: CURRENT_USER.email || 'usuario@woltrol.com',
+          displayName: CURRENT_USER.nombre || 'Usuario Woltrol'
+        },
+        pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+        timeout: 60000
+      }
+    });
+    if(cred && cred.rawId){
+      const rawB64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+      localStorage.setItem(key, rawB64);
+      _bioUnlockedThisSession = true;
+      actualizarEstadoBiometriaUI();
+      alert('✅ Face ID / Huella activado en este celular.');
+    }
+  } catch(e){
+    console.warn('WebAuthn enroll error:', e);
+    alert('No se pudo activar la biometría. Asegúrate de tener Face ID o Huella configurados en tu celular.');
+  }
+};
+
+window.desbloquearConBiometria = async function(){
+  const errEl = id('bio-lock-err');
+  if(errEl) errEl.style.display = 'none';
+  const key = _bioKey();
+  const rawB64 = key ? localStorage.getItem(key) : null;
+  if(!rawB64){
+    if(id('bio-lock-screen')) id('bio-lock-screen').style.display = 'none';
+    return;
+  }
+  try {
+    const rawId = Uint8Array.from(atob(rawB64), c => c.charCodeAt(0));
+    const challenge = new Uint8Array(32);
+    crypto.getRandomValues(challenge);
+    await navigator.credentials.get({
+      publicKey: {
+        challenge,
+        rpId: window.location.hostname,
+        allowCredentials: [{ id: rawId, type: 'public-key' }],
+        userVerification: 'required',
+        timeout: 60000
+      }
+    });
+    _bioUnlockedThisSession = true;
+    if(id('bio-lock-screen')) id('bio-lock-screen').style.display = 'none';
+  } catch(e){
+    if(errEl){
+      errEl.style.display = 'block';
+      errEl.textContent = 'No se pudo verificar tu identidad. Intenta de nuevo.';
+    }
+  }
+};
+
+function verificarBloqueoBiometricoAlEntrar(){
+  if(!_esMovil() || !CURRENT_USER || _bioUnlockedThisSession) return;
+  const key = _bioKey();
+  if(key && localStorage.getItem(key)){
+    const lock = id('bio-lock-screen');
+    if(lock){
+      if(id('bio-lock-user')) id('bio-lock-user').textContent = `Hola ${CURRENT_USER.nombre || ''}, desbloquea para entrar`;
+      lock.style.display = 'flex';
+      setTimeout(() => desbloquearConBiometria(), 350);
+    }
+  }
+}
+
+// ── TICKETS DE SOPORTE ───────────────────────────────────
+window.enviarTicketSoporte = async function(){
+  if(!CURRENT_USER) return;
+  const asunto = (id('sup-asunto')?.value || '').trim();
+  const mensaje = (id('sup-mensaje')?.value || '').trim();
+  const msgEl = id('sup-msg');
+  const btn = id('btn-sup-send');
+  if(!asunto || !mensaje){
+    if(msgEl){ msgEl.style.display='block'; msgEl.style.color='var(--red)'; msgEl.textContent='Escribe el asunto y el mensaje.'; }
+    return;
+  }
+  if(btn){ btn.disabled = true; btn.textContent = 'Enviando...'; }
+  const planTag = (CURRENT_USER.plan === 'pro' || CURRENT_USER.plan_vitalicio) ? 'PRO' : 'FREE';
+  const { error } = await supa.from('soporte_tickets').insert({
+    auth_id: CURRENT_USER.auth_id,
+    email: CURRENT_USER.email,
+    nombre: `${CURRENT_USER.nombre||''} ${CURRENT_USER.apellido||''}`.trim(),
+    plan_usuario: planTag,
+    dispositivo: _detectarDispositivo(),
+    version_app: WOLTROL_VERSION,
+    asunto,
+    mensaje
+  });
+  if(btn){ btn.disabled = false; btn.textContent = 'Enviar ticket de soporte'; }
+  if(error){
+    if(msgEl){ msgEl.style.display='block'; msgEl.style.color='var(--red)'; msgEl.textContent='Error al enviar: ' + error.message; }
+    return;
+  }
+  id('sup-asunto').value = '';
+  id('sup-mensaje').value = '';
+  if(msgEl){ msgEl.style.display='block'; msgEl.style.color='var(--green)'; msgEl.textContent='✅ Ticket enviado. Te responderemos pronto.'; }
+  cargarMisTicketsSoporte();
+};
+
+async function cargarMisTicketsSoporte(){
+  const list = id('sup-tickets-list');
+  if(!list || !CURRENT_USER) return;
+  list.innerHTML = '<div style="font-size:12px;color:var(--text3);padding:8px">Cargando tickets...</div>';
+  const { data, error } = await supa
+    .from('soporte_tickets')
+    .select('*')
+    .eq('auth_id', CURRENT_USER.auth_id)
+    .order('creado_en', { ascending: false })
+    .limit(20);
+  if(error || !data || !data.length){
+    list.innerHTML = '<div class="empty" style="padding:14px">Sin tickets enviados aún.</div>';
+    return;
+  }
+  list.innerHTML = data.map(t => {
+    const estCls = t.estado === 'resuelto' ? 'g' : (t.estado === 'respondido' ? 'b' : 'a');
+    const fecha = new Date(t.creado_en).toLocaleDateString('es-MX', { day:'2-digit', month:'short' });
+    return `<div class="ticket-card">
+      <div class="ticket-hdr">
+        <div class="ticket-subj">${t.asunto}</div>
+        <span class="badge ${estCls}">${t.estado.toUpperCase()}</span>
+      </div>
+      <div class="ticket-body">${t.mensaje}</div>
+      <div style="font-size:10px;color:var(--text3);margin-top:4px">${fecha} · ${t.dispositivo || 'Web'} · ${t.version_app || ''}</div>
+      ${t.respuesta_admin ? `<div class="ticket-reply"><strong>Respuesta de Soporte:</strong><br>${t.respuesta_admin}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+// ── BOTÓN DE INSTALACIÓN PWA (SOLO MÓVIL) ────────────────
+let _deferredPwaPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  _deferredPwaPrompt = e;
+  mostrarBannerPwaSiAplica();
+});
+
+function mostrarBannerPwaSiAplica(){
+  const bar = id('pwa-install-bar');
+  if(!bar) return;
+  const yaInstalada = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const oculto = localStorage.getItem('woltrol_pwa_dismissed') === '1';
+  if(_esMovil() && !yaInstalada && !oculto){
+    bar.style.display = 'flex';
+  } else {
+    bar.style.display = 'none';
+  }
+}
+
+window.instalarPwaMovil = async function(){
+  if(_deferredPwaPrompt){
+    _deferredPwaPrompt.prompt();
+    const res = await _deferredPwaPrompt.userChoice;
+    _deferredPwaPrompt = null;
+    if(res && res.outcome === 'accepted'){
+      if(id('pwa-install-bar')) id('pwa-install-bar').style.display = 'none';
+    }
+    return;
+  }
+  // iPhone / Safari: abrir guía rápida
+  openModal('m-pwa-ios');
+};
+
+window.ocultarBannerPwa = function(){
+  localStorage.setItem('woltrol_pwa_dismissed', '1');
+  if(id('pwa-install-bar')) id('pwa-install-bar').style.display = 'none';
+};
+
+// Placeholder limpio para Fase 3 (Panel Admin)
+window.abrirAdmin = function(){
+  if(!CURRENT_USER || (CURRENT_USER.rol !== 'superadmin' && CURRENT_USER.rol !== 'admin')) return;
+  alert('👑 Acceso Superadmin verificado. El Panel de Administración completo (Modo Admin) se activará en la Fase 3.');
 };
 
 // ── RECUPERACIÓN REAL POR CORREO ─────────────────────────

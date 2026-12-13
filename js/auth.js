@@ -474,7 +474,7 @@ document.addEventListener('click', e=>{
 });
 
 // ── FASE 2: PERFIL (4 PESTAÑAS), BIOMETRÍA, SOPORTE Y PWA ──
-const WOLTROL_VERSION = 'v7.0';
+const WOLTROL_VERSION = 'v7.1';
 let _bioUnlockedThisSession = false;
 
 function _esMovil(){
@@ -500,6 +500,7 @@ window.switchPerfilTab = function(tab){
   });
   if(tab === 'soporte') cargarMisTicketsSoporte();
   if(tab === 'seguridad') actualizarEstadoBiometriaUI();
+  if(tab === 'plan' && typeof cargarOfertasPerfilUsuario === 'function') cargarOfertasPerfilUsuario();
 };
 
 window.abrirCuenta = function(tabInicial='datos'){

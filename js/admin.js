@@ -1133,18 +1133,39 @@
       neto += c.neto;
     });
 
-    await supa.from('admin_promos_historico').insert({
+    const histRow = {
       promo_origen_id: String(pr.id),
-      titulo: pr.titulo,
-      detalle: _descLabel(pr),
+      titulo: pr.titulo || 'Promoción',
+      detalle: typeof _descLabel === 'function' ? _descLabel(pr) : '',
       mes_key: mesAct,
       usuarios_count: pagosPromoMes.length,
       bruto_mxn: bruto,
       neto_mxn: neto,
       estado_cierre: 'detenida'
-    });
+    };
 
+    const { data: insData, error: insErr } = await supa
+      .from('admin_promos_historico')
+      .insert(histRow)
+      .select()
+      .maybeSingle();
+
+    if(insErr){
+      alert('No se pudo guardar en el histórico de promos (¿ya ejecutaste sql/woltrol_v9_7_promos_historico.sql en Supabase?): ' + insErr.message);
+      return;
+    }
+
+    _admPromosHist.unshift(insData || { ...histRow, id: Date.now() });
     await supa.from('admin_promociones').delete().eq('id', pr.id);
+    _admPromos = _admPromos.filter(x => String(x.id) !== String(pr.id));
+    if(id('adm-hist-promo-mes')) id('adm-hist-promo-mes').value = mesAct;
+    _selMesFin = mesAct;
+    _selMesUsr = mesAct;
+    admRenderPreciosYPromos();
+    admRenderHistPromos();
+    admRenderFinanzas();
+    admRenderAnaliticaUsuarios();
+    admRenderDashboard();
     await admCargarTodo();
   };
 
@@ -1864,6 +1885,12 @@
   const _origAbrirAdmin = window.abrirAdmin;
   window.abrirAdmin = async function(){
     await _origAbrirAdmin();
+    await _cargarAnunciosYOpinionesAdmin();
+  };
+
+  const _origAdmRefrescar = window.admRefrescar;
+  window.admRefrescar = async function(){
+    await _origAdmRefrescar();
     await _cargarAnunciosYOpinionesAdmin();
   };
 

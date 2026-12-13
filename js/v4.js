@@ -1848,6 +1848,8 @@
 
   function _limpiarHighlightTour(){
     document.querySelectorAll('.woltrol-tour-highlight').forEach(el => el.classList.remove('woltrol-tour-highlight'));
+    const cl = document.getElementById('woltrol-tour-spotlight-clone');
+    if(cl) cl.style.display = 'none';
   }
 
   window.iniciarTutorialWoltrol = function(){
@@ -1870,9 +1872,28 @@
     if(id('tour-plan-note')) id('tour-plan-note').textContent = step.freeNota;
 
     const target = document.querySelector(step.selector);
+    let cl = document.getElementById('woltrol-tour-spotlight-clone');
+    if(!cl){
+      cl = document.createElement('div');
+      cl.id = 'woltrol-tour-spotlight-clone';
+      document.body.appendChild(cl);
+    }
     if(target){
       target.classList.add('woltrol-tour-highlight');
       try { target.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch(_){}
+      const r = target.getBoundingClientRect();
+      if(r.width > 0 && r.height > 0){
+        const isNav = target.classList.contains('sb-tab') || target.classList.contains('mbn-item');
+        cl.style.display = isNav ? 'flex' : 'block';
+        cl.style.alignItems = isNav ? 'center' : '';
+        cl.style.gap = isNav ? '8px' : '';
+        cl.style.padding = isNav ? '6px 10px' : '12px';
+        cl.style.left = `${Math.max(8, r.left - 4)}px`;
+        cl.style.top = `${Math.max(8, r.top - 4)}px`;
+        cl.style.width = `${Math.min(window.innerWidth - 16, r.width + 8)}px`;
+        cl.style.height = `${Math.min(280, r.height + 8)}px`;
+        cl.innerHTML = target.innerHTML;
+      }
     }
 
     const prevBtn = id('tour-btn-prev');

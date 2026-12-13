@@ -1542,7 +1542,8 @@ input:-webkit-autofill:focus{
   position: fixed;
   inset: 0;
   z-index: 99990;
-  background: rgba(5, 8, 17, 0.45);
+  background: rgba(5, 8, 17, 0.58);
+  backdrop-filter: blur(2px);
   display: none;
   align-items: flex-end;
   justify-content: center;
@@ -1560,15 +1561,25 @@ input:-webkit-autofill:focus{
   max-width: 460px;
   width: 100%;
   padding: 20px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
   position: relative;
-  z-index: 99995;
+  z-index: 99996;
 }
 .woltrol-tour-highlight {
-  position: relative !important;
-  z-index: 99992 !important;
-  background: var(--bg3) !important;
   outline: 2px solid var(--blue) !important;
-  box-shadow: 0 0 0 6px rgba(79, 142, 247, 0.35) !important;
   border-radius: 10px;
+}
+#woltrol-tour-spotlight-clone {
+  position: fixed;
+  z-index: 99993;
+  pointer-events: none;
+  background: var(--bg2);
+  color: var(--text);
+  border: 2px solid var(--blue);
+  border-radius: 10px;
+  box-shadow: 0 0 0 6px rgba(79, 142, 247, 0.35), 0 12px 30px rgba(0, 0, 0, 0.65);
+  filter: none !important;
+  opacity: 1 !important;
+  overflow: hidden;
+  display: none;
 }

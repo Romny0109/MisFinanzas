@@ -1005,4 +1005,244 @@
     } catch(_){}
   };
 
+
+  // ── WOLTROL v9.0: COMISIONES REALES, DEDUPLICACIÓN, ANUNCIOS Y OPINIONES ──
+  function _calcComisionYNeto(p){
+    const bruto = Number(p.monto_mxn || 0);
+    if(p.monto_neto_mxn != null && !isNaN(Number(p.monto_neto_mxn))){
+      const neto = Number(p.monto_neto_mxn);
+      const com = Math.max(0, Number((bruto - neto).toFixed(2)));
+      return { bruto, comision: com, neto };
+    }
+    if(p.comision_mxn != null && !isNaN(Number(p.comision_mxn))){
+      const com = Number(p.comision_mxn);
+      const neto = Math.max(0, Number((bruto - com).toFixed(2)));
+      return { bruto, comision: com, neto };
+    }
+    // Calibración observada: en $10 neto ≈ $4.95 (comisión ≈ $5.05); en $11 neto ≈ $5.91 (comisión ≈ $5.09)
+    // Aproximación por tramo: si bruto <= 15, comisión ≈ 4.65 + bruto * 0.04; si mayor, ≈ bruto * 0.042 + 4.25
+    const comEst = bruto <= 0 ? 0 : (bruto <= 15 ? (4.65 + bruto * 0.04) : (bruto * 0.042 + 4.25));
+    const comRed = Math.min(bruto, Number(comEst.toFixed(2)));
+    const netoRed = Math.max(0, Number((bruto - comRed).toFixed(2)));
+    return { bruto, comision: comRed, neto: netoRed };
+  }
+
+  function _pagosAcreditadosUnicos(){
+    const seen = new Set();
+    return (_admPagos || []).filter(p => {
+      if(p.estado !== 'aprobado') return false;
+      const k = p.mp_payment_id ? String(p.mp_payment_id) : `row_${p.id}`;
+      if(seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+
+  const _origCalcIngGas = _calcIngresosYGastosMes;
+  _calcIngresosYGastosMes = function(){
+    const base = _origCalcIngGas();
+    const ahora = new Date(), mesAct = ahora.getMonth(), anioAct = ahora.getFullYear();
+    const unicosMes = _pagosAcreditadosUnicos().filter(p => {
+      const d = new Date(p.creado_en);
+      return d.getMonth() === mesAct && d.getFullYear() === anioAct;
+    });
+    let brutoMes = 0, comisionMes = 0, netoMes = 0;
+    unicosMes.forEach(p => {
+      const c = _calcComisionYNeto(p);
+      brutoMes += c.bruto;
+      comisionMes += c.comision;
+      netoMes += c.neto;
+    });
+    const gasMes = _admGastos.filter(g => g.activo !== false).reduce((a, g) => a + _gastoMensualEq(g), 0);
+    return {
+      ...base,
+      pagosMes: unicosMes,
+      brutoMes,
+      comisionMes,
+      netoRealCuenta: netoMes,
+      ingMes: netoMes,
+      neta: netoMes - gasMes
+    };
+  };
+
+  const _origRenderFinanzas = admRenderFinanzas;
+  admRenderFinanzas = function(){
+    _origRenderFinanzas();
+    const { pagosMes, brutoMes, comisionMes, netoRealCuenta, gasMes, neta } = _calcIngresosYGastosMes();
+    if(id('adm-fin-ing')) id('adm-fin-ing').textContent = mxn(netoRealCuenta);
+    if(id('adm-fin-net')){
+      id('adm-fin-net').textContent = (neta < 0 ? '-' : '') + mxn(neta);
+      id('adm-fin-net').className = 'adm-kpi-v ' + (neta >= 0 ? 'g' : 'r');
+    }
+    const pList = id('adm-pagos-list');
+    if(pList){
+      const compHeader = `<div class="adm-row-card" style="background:rgba(79,142,247,.08);border-color:rgba(79,142,247,.35);margin-bottom:10px">
+        <div style="width:100%">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--blue);margin-bottom:6px">Comparativa Ventas vs. Real en Cuenta (Pagos Acreditados)</div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>Total vendido (bruto):</span><strong style="font-family:var(--mono)">${mxn(brutoMes)}</strong></div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>Comisión Mercado Pago:</span><strong style="font-family:var(--mono);color:var(--amber)">-${mxn(comisionMes)}</strong></div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;border-top:1px solid var(--border);padding-top:4px"><span>Real en tu cuenta:</span><strong style="font-family:var(--mono);color:var(--green)">${mxn(netoRealCuenta)}</strong></div>
+        </div>
+      </div>`;
+      if(!pagosMes.length){
+        pList.innerHTML = compHeader + '<div class="empty" style="padding:14px">Sin pagos acreditados este mes.</div>';
+      } else {
+        pList.innerHTML = compHeader + pagosMes.map(p => {
+          const c = _calcComisionYNeto(p);
+          const f = new Date(p.creado_en).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' });
+          return `<div class="adm-row-card">
+            <div>
+              <div style="font-size:12.5px;font-weight:700">${p.email}</div>
+              <div style="font-size:11px;color:var(--text3)">${f} · ${p.plan.toUpperCase()} (${p.periodo}) · Vendido: ${mxn(c.bruto)} · Com: -${mxn(c.comision)}</div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-size:13px;font-weight:800;color:var(--green);font-family:var(--mono)">+${mxn(c.neto)}</div>
+              <span class="badge g">acreditado</span>
+            </div>
+          </div>`;
+        }).join('');
+      }
+    }
+  };
+
+  // Filtrar no verificados del conteo activo principal y darles su propio chip
+  const _origRenderUsuarios = window.admRenderUsuarios;
+  window.admRenderUsuarios = function(){
+    const tbody = id('adm-clientes-tbody'); if(!tbody) return;
+    const todosClientes = _admPerfiles.filter(u => u.rol === 'user' && !u.baja_permanente);
+    const noVerif = todosClientes.filter(u => (!u.total_sesiones || Number(u.total_sesiones) === 0) && !u.ultima_actividad);
+    const clientes = todosClientes.filter(u => !noVerif.includes(u));
+
+    if(_usrFilter === 'no_verificados'){
+      const q = (id('adm-usr-search')?.value || '').trim().toLowerCase();
+      const listNv = noVerif.filter(u => !q || (u.email||'').toLowerCase().includes(q) || (u.nombre||'').toLowerCase().includes(q));
+      if(!listNv.length){
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:20px">Sin correos pendientes de verificación.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = listNv.map(u => {
+        const fCrea = (u.creado_en || u.created_at) ? new Date(u.creado_en || u.created_at).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' }) : '—';
+        return `<tr style="opacity:.75">
+          <td><div style="font-weight:700">${u.email||'Sin correo'} <span class="badge a">SIN VERIFICAR OTP</span></div></td>
+          <td><span class="plan-pill pill-free">FREE</span></td>
+          <td>—</td>
+          <td>${fCrea}</td>
+          <td>0 sesiones</td>
+          <td style="text-align:right"><button type="button" class="btn btn-g btn-sm" onclick="admAbrirModalUsuario('${u.id}')">Gestionar</button></td>
+        </tr>`;
+      }).join('');
+      return;
+    }
+
+    // Reemplazar temporalmente _admPerfiles solo para el conteo de clientes activos
+    const backupPerfiles = _admPerfiles;
+    _admPerfiles = _admPerfiles.filter(u => !noVerif.includes(u));
+    _origRenderUsuarios();
+    _admPerfiles = backupPerfiles;
+  };
+
+  // Anuncios y Opiniones en Admin
+  let _admAnuncios = [];
+  let _admOpiniones = [];
+
+  async function _cargarAnunciosYOpinionesAdmin(){
+    try {
+      const [anR, opR] = await Promise.all([
+        supa.from('admin_anuncios').select('*').order('creado_en', { ascending: false }).limit(30),
+        supa.from('opiniones_app').select('*').order('creado_en', { ascending: false }).limit(50)
+      ]);
+      _admAnuncios = anR.data || [];
+      _admOpiniones = opR.data || [];
+      _renderAnunciosAdmin();
+      _renderOpinionesAdmin();
+    } catch(_){}
+  }
+
+  function _renderAnunciosAdmin(){
+    const el = id('adm-anuncios-list'); if(!el) return;
+    if(!_admAnuncios.length){ el.innerHTML = '<div class="empty">Sin anuncios creados.</div>'; return; }
+    el.innerHTML = _admAnuncios.map(a => `
+      <div class="adm-row-card">
+        <div>
+          <div style="font-size:13px;font-weight:700">${a.titulo} ${a.activo?'<span class="badge g">ACTIVO</span>':'<span class="badge a">INACTIVO</span>'} ${a.obligatorio_inicio?'<span class="badge r">OBLIGATORIO INICIO</span>':''}</div>
+          <div style="font-size:11.5px;color:var(--text2);margin-top:2px">${a.mensaje}</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="btn btn-g btn-sm" onclick="admToggleAnuncio(${a.id},${!a.activo})">${a.activo?'Pausar':'Activar'}</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="admBorrarAnuncio(${a.id})">×</button>
+        </div>
+      </div>`).join('');
+  }
+
+  function _renderOpinionesAdmin(){
+    const el = id('adm-opiniones-list'); if(!el) return;
+    if(!_admOpiniones.length){ el.innerHTML = '<div class="empty">Aún no hay opiniones de usuarios.</div>'; return; }
+    el.innerHTML = _admOpiniones.map(o => {
+      const f = new Date(o.creado_en).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' });
+      return `<div class="adm-row-card">
+        <div style="width:100%">
+          <div style="display:flex;justify-content:space-between;gap:8px">
+            <strong>${o.nombre || o.email || 'Usuario'} <span class="badge b">${o.plan_usuario||'FREE'}</span> <span class="badge a">★ ${o.calificacion}/5</span></strong>
+            <span style="font-size:11px;color:var(--text3)">${f} · ${o.origen==='dia_10'?'Día 10':'Menú'}</span>
+          </div>
+          <div style="font-size:12.5px;color:var(--text);margin-top:6px;line-height:1.45">${o.comentario}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  window.admCrearAnuncio = async function(){
+    const titulo = (id('adm-an-titulo')?.value || '').trim();
+    const mensaje = (id('adm-an-msg')?.value || '').trim();
+    const tipo = id('adm-an-tipo')?.value || 'aviso';
+    const obligatorio_inicio = !!(id('adm-an-oblig')?.checked);
+    const mostrar_en_notis = !!(id('adm-an-notis')?.checked);
+    if(!titulo || !mensaje){ alert('Escribe título y mensaje del anuncio.'); return; }
+    const { error } = await supa.from('admin_anuncios').insert({ titulo, mensaje, tipo, obligatorio_inicio, mostrar_en_notis, activo: true });
+    if(error){ alert('Error: ' + error.message); return; }
+    id('adm-an-titulo').value = ''; id('adm-an-msg').value = '';
+    await _cargarAnunciosYOpinionesAdmin();
+    alert('Anuncio publicado.');
+  };
+  window.admToggleAnuncio = async function(aid, activo){ await supa.from('admin_anuncios').update({ activo }).eq('id', aid); await _cargarAnunciosYOpinionesAdmin(); };
+  window.admBorrarAnuncio = async function(aid){ if(confirm('¿Eliminar este anuncio?')){ await supa.from('admin_anuncios').delete().eq('id', aid); await _cargarAnunciosYOpinionesAdmin(); } };
+
+  const _origAbrirAdmin = window.abrirAdmin;
+  window.abrirAdmin = async function(){
+    await _origAbrirAdmin();
+    await _cargarAnunciosYOpinionesAdmin();
+  };
+
+  // Opiniones de usuario (menú + automática en día 10)
+  let _opOrigenActual = 'menu';
+  window.abrirModalOpinion = function(origen='menu'){
+    _opOrigenActual = origen;
+    const pm = id('profile-menu'); if(pm){ pm.classList.remove('open'); pm.style.display='none'; }
+    const spm = id('sb-profile-menu'); if(spm){ spm.classList.remove('open'); spm.style.display='none'; }
+    if(id('op-modal-title')) id('op-modal-title').textContent = origen === 'dia_10' ? '¡Ya llevas 10 días con Woltrol!' : 'Opiniones para mejorar Woltrol';
+    if(id('op-modal-sub')) id('op-modal-sub').textContent = origen === 'dia_10' ? '¿Te está gustando la app? Cuéntanos cómo podemos mejorarla.' : 'Comparte tus ideas y sugerencias para mejorar Woltrol.';
+    if(id('op-texto')) id('op-texto').value = '';
+    openModal('m-opinion');
+  };
+
+  window.enviarOpinionUsuario = async function(){
+    const comentario = (id('op-texto')?.value || '').trim();
+    const calificacion = parseInt(id('op-rating')?.value || '5', 10);
+    if(!comentario){ alert('Escribe tu opinión antes de enviar.'); return; }
+    const planTag = (CURRENT_USER && (CURRENT_USER.plan === 'pro' || CURRENT_USER.plan_vitalicio)) ? 'PRO' : 'FREE';
+    const { error } = await supa.from('opiniones_app').insert({
+      auth_id: CURRENT_USER?.auth_id || null,
+      email: CURRENT_USER?.email || '',
+      nombre: ((CURRENT_USER?.nombre||'')+' '+(CURRENT_USER?.apellido||'')).trim() || CURRENT_USER?.username || 'Usuario',
+      plan_usuario: planTag,
+      calificacion,
+      comentario,
+      origen: _opOrigenActual
+    });
+    if(error){ alert('Error al enviar opinión: ' + error.message); return; }
+    if(CURRENT_USER) localStorage.setItem('woltrol_op_done_' + CURRENT_USER.auth_id, '1');
+    closeModal('m-opinion');
+    alert('¡Gracias por tu opinión!');
+  };
+
 })();

@@ -256,6 +256,7 @@
               <button onclick="abrirAdmin()" class="pm-item" style="color:var(--amber)">Panel de admin</button>
             </div>
             <div style="border-top:1px solid var(--border);margin:4px 0"></div>
+            <button onclick="abrirModalOpinion('menu')" class="pm-item" style="color:var(--teal)">Opiniones a mejorar</button>
             <button onclick="cerrarSesion()" class="pm-item" style="color:var(--red)">Cerrar sesión</button>
           </div>
         </div>
@@ -908,6 +909,14 @@
         <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
         <span>Precios y Promos</span>
       </button>
+      <button type="button" class="sb-tab adm-ntab" data-atab="anuncios" onclick="switchAdminTab('anuncios')">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span>Anuncios</span>
+      </button>
+      <button type="button" class="sb-tab adm-ntab" data-atab="opiniones" onclick="switchAdminTab('opiniones')">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <span>Opiniones</span>
+      </button>
       <button type="button" class="sb-tab adm-ntab" data-atab="soporte" onclick="switchAdminTab('soporte')">
         <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         <span style="flex:1">Soporte</span>
@@ -1040,6 +1049,7 @@
               <button type="button" class="adm-chip" data-uf="renovados" onclick="admSetUserFilter('renovados')">Recién renovados</button>
               <button type="button" class="adm-chip" data-uf="free" onclick="admSetUserFilter('free')">Free</button>
               <button type="button" class="adm-chip" data-uf="suspendido" onclick="admSetUserFilter('suspendido')">Suspendidos</button>
+              <button type="button" class="adm-chip" data-uf="no_verificados" onclick="admSetUserFilter('no_verificados')">Pendientes OTP</button>
             </div>
 
             <div class="adm-table-wrap">
@@ -1181,6 +1191,42 @@
         </div>
       </div>
     </main>
+
+
+        <!-- ══ TAB 7: ANUNCIOS OBLIGATORIOS Y AVISOS GRANDES ══ -->
+        <div class="adm-pane" id="apane-anuncios" style="display:none">
+          <div class="card">
+            <div class="card-hdr"><span>Publicar Anuncio / Aviso</span></div>
+            <div class="frow">
+              <div class="fg"><div class="fl">Título</div><input class="fi" id="adm-an-titulo" placeholder="Ej. Mantenimiento programado esta noche"></div>
+              <div class="fg"><div class="fl">Tipo</div>
+                <select class="fi" id="adm-an-tipo">
+                  <option value="mantenimiento">Mantenimiento</option>
+                  <option value="aviso" selected>Aviso importante</option>
+                  <option value="actualizacion">Novedad</option>
+                </select>
+              </div>
+            </div>
+            <div class="frow"><div class="fg"><div class="fl">Mensaje</div><textarea class="fi" id="adm-an-msg" rows="3" placeholder="Escribe el detalle del aviso..."></textarea></div></div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+              <label class="cfg-check"><input type="checkbox" id="adm-an-oblig" checked> Obligatorio al iniciar sesión (bloquea hasta aceptar)</label>
+              <label class="cfg-check"><input type="checkbox" id="adm-an-notis" checked> Mostrar en Notificaciones (se abre en grande)</label>
+            </div>
+            <button type="button" class="btn btn-p" onclick="admCrearAnuncio()">Publicar anuncio</button>
+          </div>
+          <div class="card">
+            <div class="card-hdr"><span>Anuncios publicados</span></div>
+            <div id="adm-anuncios-list"></div>
+          </div>
+        </div>
+
+        <!-- ══ TAB 8: OPINIONES DE USUARIOS ══ -->
+        <div class="adm-pane" id="apane-opiniones" style="display:none">
+          <div class="card">
+            <div class="card-hdr"><span>Opiniones y sugerencias de usuarios</span></div>
+            <div id="adm-opiniones-list"></div>
+          </div>
+        </div>
 
     <!-- BARRA INFERIOR MÓVIL ADMIN -->
     <nav class="adm-bottom-nav" aria-label="Navegación admin móvil">
@@ -2329,11 +2375,108 @@
   </div>
 </div>
 
+
+<!-- Modal: Opiniones para mejorar la app -->
+<div class="overlay" id="m-opinion" style="z-index:9996">
+  <div class="modal" style="max-width:460px">
+    <div class="m-handle"></div>
+    <div class="m-title" id="op-modal-title">Opiniones para mejorar Woltrol</div>
+    <div style="font-size:12.5px;color:var(--text2);margin-bottom:12px;line-height:1.45" id="op-modal-sub">
+      Cuéntanos qué te gustaría mejorar, qué función te ha servido o qué cambiarías en Woltrol.
+    </div>
+    <div class="frow">
+      <div class="fg"><div class="fl">¿Qué tanto te está gustando? (1 a 5)</div>
+        <select class="fi" id="op-rating">
+          <option value="5" selected>5 — Excelente</option>
+          <option value="4">4 — Muy bien</option>
+          <option value="3">3 — Regular</option>
+          <option value="2">2 — Puede mejorar</option>
+          <option value="1">1 — Malo</option>
+        </select>
+      </div>
+    </div>
+    <div class="frow">
+      <div class="fg"><div class="fl">Tu opinión o sugerencia</div>
+        <textarea class="fi" id="op-texto" rows="4" placeholder="Escribe aquí tus ideas para mejorar la app..."></textarea>
+      </div>
+    </div>
+    <div class="m-footer">
+      <button type="button" class="btn btn-g" style="flex:1" onclick="closeModal('m-opinion')">Después</button>
+      <button type="button" class="btn btn-p" style="flex:2;justify-content:center" onclick="enviarOpinionUsuario()">Enviar opinión</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Anuncio obligatorio al iniciar -->
+<div class="overlay" id="m-anuncio-obligatorio" data-blocked="1" style="z-index:99992">
+  <div class="modal" style="max-width:480px;border-color:var(--amber)">
+    <div class="m-title" id="an-obl-titulo" style="color:var(--amber)">Aviso importante</div>
+    <div id="an-obl-mensaje" style="font-size:13.5px;color:var(--text);line-height:1.6;margin-bottom:16px;white-space:pre-line"></div>
+    <div class="m-footer">
+      <button type="button" class="btn btn-p" style="width:100%;justify-content:center;padding:12px" onclick="aceptarAnuncioObligatorio()">Entendido, continuar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Vista grande de Notificación -->
+<div class="overlay" id="m-notif-grande" style="z-index:9994">
+  <div class="modal" style="max-width:520px">
+    <div class="m-handle"></div>
+    <div class="m-title" id="ng-titulo">Detalle de notificación</div>
+    <div id="ng-sub" style="font-size:12px;color:var(--text2);margin-bottom:10px"></div>
+    <div id="ng-cuerpo" style="font-size:14px;color:var(--text);line-height:1.6;background:var(--bg3);padding:14px;border-radius:10px;border:1px solid var(--border);white-space:pre-line"></div>
+    <div class="m-footer">
+      <button type="button" class="btn btn-p" style="width:100%;justify-content:center" onclick="closeModal('m-notif-grande')">Cerrar aviso</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Bienvenido a Woltrol PRO -->
+<div class="overlay" id="m-bienvenido-pro" style="z-index:9997">
+  <div class="modal" style="max-width:440px;text-align:center;border-color:var(--purple)">
+    <div class="m-handle"></div>
+    <div style="margin-bottom:10px"><span class="plan-pill pill-pro" style="font-size:12px;padding:5px 12px">✦ PRO ACTIVO</span></div>
+    <div class="m-title" style="margin-bottom:8px">¡Bienvenido a Woltrol Pro!</div>
+    <div style="font-size:13px;color:var(--text2);line-height:1.55;margin-bottom:16px">
+      Ya tienes desbloqueadas todas las secciones (incluyendo <strong>Tandas</strong> y <strong>Divisas</strong>) y sin límites de TDC, servicios ni ahorro.
+    </div>
+    <div class="m-footer">
+      <button type="button" class="btn btn-p" style="width:100%;justify-content:center" onclick="closeModal('m-bienvenido-pro')">¡Listo, a usar Pro!</button>
+    </div>
+  </div>
+</div>
+
+<!-- Overlay: Mini Tutorial Guiado Paso a Paso -->
+<div id="woltrol-tour-overlay">
+  <div class="woltrol-tour-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <span id="tour-step-badge" class="badge b">Paso 1</span>
+      <button type="button" onclick="omitirTutorialWoltrol()" style="background:none;border:none;color:var(--text3);font-size:12px;font-weight:600;cursor:pointer">Omitir</button>
+    </div>
+    <div id="tour-title" style="font-size:17px;font-weight:800;color:var(--text);margin-bottom:6px"></div>
+    <div id="tour-body" style="font-size:13px;color:var(--text2);line-height:1.55;margin-bottom:14px"></div>
+    <div id="tour-plan-note" style="font-size:11.5px;padding:8px 10px;border-radius:8px;background:var(--bg3);border:1px solid var(--border);margin-bottom:16px;color:var(--amber)"></div>
+    <div style="display:flex;justify-content:space-between;gap:8px">
+      <button type="button" id="tour-btn-prev" class="btn btn-g btn-sm" onclick="pasoTutorialWoltrol(-1)">Anterior</button>
+      <button type="button" id="tour-btn-next" class="btn btn-p" style="flex:1;justify-content:center" onclick="pasoTutorialWoltrol(1)">Ok</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="js/main.js?v=8.0"></script>
 <script src="js/auth.js?v=8.0"></script>
 <script src="js/v4.js?v=8.0"></script>
 <script src="js/admin.js?v=8.0"></script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+</script>
+
 </body>
 </html>

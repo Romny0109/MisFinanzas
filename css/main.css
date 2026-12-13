@@ -1463,3 +1463,112 @@ input:-webkit-autofill:focus{
 .adm-price-lbl{font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--text2)}
 .adm-price-val{font-size:24px;font-weight:800;font-family:var(--mono);color:var(--text);margin:4px 0}
 .adm-price-sub{font-size:11.5px;color:var(--text3)}
+
+
+/* ═══ WOLTROL v9.0 — TOUCH/GESTOS MÓVIL, CANDADOS FREE, CELEBRACIÓN PRO, TUTORIAL Y OPINIONES ═══ */
+@media (max-width: 1079px) {
+  .overlay.open .modal {
+    touch-action: pan-y !important;
+    overscroll-behavior: contain;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom, 12px)) !important;
+  }
+  .adm-main {
+    touch-action: pan-y !important;
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 14px)) !important;
+  }
+  .adm-bottom-nav {
+    overflow-x: auto !important;
+    justify-content: flex-start !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 14px)) !important;
+    min-height: 62px;
+  }
+  .adm-bottom-nav::-webkit-scrollbar { display: none; }
+  .adm-bottom-nav .mbn-item {
+    flex: 0 0 auto !important;
+    min-width: 68px !important;
+    min-height: 44px;
+    padding: 6px 10px !important;
+  }
+  .mobile-bottom-nav {
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 14px)) !important;
+    min-height: 62px;
+  }
+  .mbn-item {
+    min-width: 64px !important;
+    min-height: 44px;
+  }
+  .chip-row {
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 8px;
+  }
+}
+
+/* Candados visuales en versión FREE (Tandas, Divisas, y secciones bloqueadas) */
+.woltrol-free-locked-item {
+  opacity: 0.56 !important;
+  filter: grayscale(0.65);
+  position: relative;
+}
+.woltrol-lock-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.14);
+  color: var(--amber);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  margin-left: 6px;
+}
+
+/* Animación rápida al subir a PRO o recibir cortesía */
+@keyframes woltrolProUnlockPulse {
+  0% { transform: scale(0.95); filter: grayscale(0.85) brightness(0.8); }
+  55% { transform: scale(1.03); filter: grayscale(0) brightness(1.18); box-shadow: 0 0 22px rgba(52, 211, 153, 0.5); }
+  100% { transform: scale(1); filter: grayscale(0) brightness(1); }
+}
+.woltrol-pro-unlocking {
+  animation: woltrolProUnlockPulse 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+  opacity: 1 !important;
+}
+
+/* Tutorial guiado paso a paso */
+#woltrol-tour-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99980;
+  background: rgba(5, 8, 17, 0.78);
+  backdrop-filter: blur(2px);
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1080px) {
+  #woltrol-tour-overlay {
+    align-items: center;
+  }
+}
+.woltrol-tour-card {
+  background: var(--bg2);
+  border: 1px solid var(--blue);
+  border-radius: 16px;
+  max-width: 460px;
+  width: 100%;
+  padding: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  position: relative;
+  z-index: 99982;
+}
+.woltrol-tour-highlight {
+  position: relative !important;
+  z-index: 99981 !important;
+  outline: 2px solid var(--blue) !important;
+  box-shadow: 0 0 0 6px rgba(79, 142, 247, 0.25) !important;
+  border-radius: 10px;
+}

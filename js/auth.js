@@ -78,6 +78,7 @@ window.loginLocal = async function(){
     }
     if(error && error.message && error.message.toLowerCase().includes('email not confirmed')){
       _pendingOtpEmail = ident;
+      await supa.auth.resend({ type: 'signup', email: ident }).catch(()=>{});
       if(id('otp-email-lbl')) id('otp-email-lbl').textContent = ident;
       switchAuthTab('otp');
       _setAuthMsg('Tu correo aún no está verificado. Ingresa el código de verificación o reenvíalo.');
@@ -127,7 +128,11 @@ window.iniciarMigracionConCorreo = async function(){
   if(error){
     const msgLow = (error.message || '').toLowerCase();
     if(msgLow.includes('already registered') || msgLow.includes('already exists')){
-      _setAuthMsg('Este correo ya está registrado en Woltrol. Inicia sesión con tu correo y contraseña.');
+      _pendingOtpEmail = email;
+      await supa.auth.resend({ type: 'signup', email }).catch(()=>{});
+      if(id('otp-email-lbl')) id('otp-email-lbl').textContent = email;
+      switchAuthTab('otp');
+      _setAuthMsg('', 'Si aún no verificaste este correo, te reenviamos un código OTP fresco.');
     } else {
       _setAuthMsg(error.message || 'No se pudo enviar el código.');
     }
@@ -166,7 +171,11 @@ window.registrarCuenta = async function(){
   if(error){
     const msgLow = (error.message || '').toLowerCase();
     if(msgLow.includes('already registered') || msgLow.includes('already exists')){
-      _setAuthMsg('Este correo ya está registrado. Cambia a "Iniciar sesión" para entrar.');
+      _pendingOtpEmail = email;
+      await supa.auth.resend({ type: 'signup', email }).catch(()=>{});
+      if(id('otp-email-lbl')) id('otp-email-lbl').textContent = email;
+      switchAuthTab('otp');
+      _setAuthMsg('', 'Si este correo estaba pendiente de confirmar, te enviamos un código OTP nuevo.');
     } else {
       _setAuthMsg(error.message || 'No se pudo crear la cuenta.');
     }

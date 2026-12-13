@@ -1802,4 +1802,253 @@
     actualizarBotonHaztePro();
   };
 
+
+  // ── 12. WOLTROL v9.0: TUTORIAL COMPLETO, RESET SECCIONES AL BAJAR A FREE, CANDADOS VISUALES Y ANUNCIOS ──
+  const TOUR_STEPS = [
+    {
+      selector: '#scr-principal',
+      titulo: 'Panel Principal',
+      cuerpo: 'Aquí ves tu sueldo, ingresos extra, deducciones y tu saldo disponible del periodo activo o semanal.',
+      freeNota: 'Disponible en plan FREE y PRO.'
+    },
+    {
+      selector: '[data-tab="servicios"]',
+      titulo: 'Servicios fijos',
+      cuerpo: 'Registra pagos recurrentes (luz, internet, pasajes) para apartar automáticamente su parte en cada periodo.',
+      freeNota: 'Plan FREE: hasta 3 servicios. Plan PRO: ilimitados.'
+    },
+    {
+      selector: '[data-tab="tdc"]',
+      titulo: 'Tarjetas TDC, Compras y MSI',
+      cuerpo: 'Administra fechas de corte, compras del ciclo y Meses Sin Intereses (MSI) separando lo tuyo de terceros.',
+      freeNota: 'Plan FREE: hasta 2 tarjetas TDC. Plan PRO: ilimitadas.'
+    },
+    {
+      selector: '[data-tab="ahorro"]',
+      titulo: 'Ahorro por apartados',
+      cuerpo: 'Crea apartados con metas o aportes automáticos por periodo para ver cuánto apartas y tu acumulado total.',
+      freeNota: 'Plan FREE: 1 tarjeta/apartado de ahorro. Plan PRO: ilimitados.'
+    },
+    {
+      selector: '[data-tab="deudas"]',
+      titulo: 'Deudas y Tandas',
+      cuerpo: 'Controla préstamos y tandas con fechas de pago, plazos y premios automáticos en percepciones.',
+      freeNota: 'En plan FREE las Tandas aparecen bloqueadas (candado/gris); se desbloquean en plan PRO.'
+    },
+    {
+      selector: '[data-tab="divisas"]',
+      titulo: 'Divisas (USD)',
+      cuerpo: 'Registra dólares acumulados, consulta el tipo de cambio y conviértelos a MXN sumándolos a tus extras.',
+      freeNota: 'En plan FREE Divisas aparece bloqueada (candado/gris); se desbloquea al pasar a PRO.'
+    }
+  ];
+
+  let _tourIdx = 0;
+  let _tourActive = false;
+
+  function _limpiarHighlightTour(){
+    document.querySelectorAll('.woltrol-tour-highlight').forEach(el => el.classList.remove('woltrol-tour-highlight'));
+  }
+
+  window.iniciarTutorialWoltrol = function(){
+    if(!document.getElementById('woltrol-tour-overlay')) return;
+    _tourIdx = 0;
+    _tourActive = true;
+    document.getElementById('woltrol-tour-overlay').style.display = 'flex';
+    _renderPasoTour();
+  };
+
+  function _renderPasoTour(){
+    _limpiarHighlightTour();
+    const step = TOUR_STEPS[_tourIdx];
+    const ov = document.getElementById('woltrol-tour-overlay');
+    if(!step || !ov){ _tourActive = false; return; }
+
+    if(id('tour-step-badge')) id('tour-step-badge').textContent = `Paso ${_tourIdx + 1} de ${TOUR_STEPS.length}`;
+    if(id('tour-title')) id('tour-title').textContent = step.titulo;
+    if(id('tour-body')) id('tour-body').textContent = step.cuerpo;
+    if(id('tour-plan-note')) id('tour-plan-note').textContent = step.freeNota;
+
+    const target = document.querySelector(step.selector);
+    if(target){
+      target.classList.add('woltrol-tour-highlight');
+      try { target.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch(_){}
+    }
+
+    const prevBtn = id('tour-btn-prev');
+    if(prevBtn) prevBtn.disabled = _tourIdx === 0;
+    const nextBtn = id('tour-btn-next');
+    if(nextBtn) nextBtn.textContent = (_tourIdx === TOUR_STEPS.length - 1) ? 'Finalizar (Ok)' : 'Ok';
+  }
+
+  window.pasoTutorialWoltrol = function(delta){
+    if(!_tourActive) return;
+    const next = _tourIdx + delta;
+    if(next < 0) return;
+    if(next >= TOUR_STEPS.length){
+      _completarTutorialWoltrol();
+      return;
+    }
+    _tourIdx = next;
+    _renderPasoTour();
+  };
+
+  window.omitirTutorialWoltrol = function(){
+    _completarTutorialWoltrol();
+  };
+
+  function _completarTutorialWoltrol(){
+    _tourActive = false;
+    _limpiarHighlightTour();
+    const ov = document.getElementById('woltrol-tour-overlay');
+    if(ov) ov.style.display = 'none';
+    if(typeof CURRENT_USER !== 'undefined' && CURRENT_USER){
+      localStorage.setItem('woltrol_tour_v9_' + CURRENT_USER.auth_id, '1');
+    }
+  }
+
+  // Reemplazar onboarding viejo: todas las secciones activas por defecto y lanzamiento del tutorial completo
+  window.mostrarOnboardingSiEsNecesario = function(){
+    if(!S) return;
+    S.secciones = { principal:true, servicios:true, extras:true, tdc:true, msi:true, deudas:true, otros:true, divisas:true, ahorro:true };
+    if(S.onboardingDone !== true){
+      onbNext(0);
+      openModal('m-onboard');
+      return;
+    }
+    if(typeof CURRENT_USER !== 'undefined' && CURRENT_USER && CURRENT_USER.auth_id){
+      const tourKey = 'woltrol_tour_v9_' + CURRENT_USER.auth_id;
+      if(!localStorage.getItem(tourKey)){
+        setTimeout(() => window.iniciarTutorialWoltrol(), 350);
+      }
+    }
+  };
+
+  const _origOnbFinish = window.onbFinish;
+  if(typeof _origOnbFinish === 'function'){
+    window.onbFinish = async function(){
+      document.querySelectorAll('.onb-sec-chk').forEach(chk => { chk.checked = true; });
+      await _origOnbFinish();
+      setTimeout(() => window.iniciarTutorialWoltrol(), 300);
+    };
+  }
+
+  // Aplicar candados visuales en FREE, resetear secciones si expiró PRO y celebrar subida a PRO
+  let _wasProWoltrol = null;
+  function _aplicarCandadosYTransicionesPro(){
+    const esPro = esCuentaProWoltrol();
+    const isUser = !!(typeof CURRENT_USER !== 'undefined' && CURRENT_USER && CURRENT_USER.rol === 'user');
+
+    // Si el usuario estaba en PRO y pasó a FREE, activar todas las secciones automáticamente
+    if(isUser && _wasProWoltrol === true && !esPro){
+      S.secciones = { principal:true, servicios:true, extras:true, tdc:true, msi:true, deudas:true, otros:true, divisas:true, ahorro:true };
+      save().catch(()=>{});
+    }
+
+    // Si pasó de FREE a PRO, animar desbloqueo rápido y mostrar modal de bienvenida PRO
+    if(isUser && _wasProWoltrol === false && esPro){
+      ['[data-tab="divisas"]', '[data-tab="deudas"]'].forEach(sel => {
+        document.querySelectorAll(sel).forEach(el => el.classList.add('woltrol-pro-unlocking'));
+      });
+      openModal('m-bienvenido-pro');
+    }
+
+    if(isUser) _wasProWoltrol = esPro;
+
+    // En FREE: mostrar Tandas y Divisas con candado visual y tono gris (visibles en el menú pero bloqueadas)
+    const restrictedTabs = ['divisas'];
+    restrictedTabs.forEach(tKey => {
+      document.querySelectorAll(`.sb-tab[data-tab="${tKey}"], .mbn-item[data-tab="${tKey}"]`).forEach(el => {
+        if(!esPro){
+          el.style.display = '';
+          el.classList.add('woltrol-free-locked-item');
+          if(!el.querySelector('.woltrol-lock-tag')){
+            const tag = document.createElement('span');
+            tag.className = 'woltrol-lock-tag';
+            tag.textContent = 'PRO';
+            el.appendChild(tag);
+          }
+        } else {
+          el.classList.remove('woltrol-free-locked-item');
+          const tag = el.querySelector('.woltrol-lock-tag');
+          if(tag) tag.remove();
+        }
+      });
+    });
+  }
+
+  // Bloquear abrir Divisas si es FREE y llevar a Mi Plan
+  const _v9GoTab = window.goTab;
+  window.goTab = function(tabId, btn){
+    if(tabId === 'divisas' && !esCuentaProWoltrol()){
+      alert('Divisas (USD) es una función exclusiva de Woltrol Pro.');
+      if(typeof abrirCuenta === 'function') abrirCuenta('plan');
+      return;
+    }
+    return _v9GoTab(tabId, btn);
+  };
+
+  // Anuncios obligatorios de inicio + aviso grande en notificaciones + opinión en día 10
+  async function _verificarAnunciosYDia10(){
+    if(typeof CURRENT_USER === 'undefined' || !CURRENT_USER || typeof supa === 'undefined') return;
+    try {
+      const { data: anuncios } = await supa
+        .from('admin_anuncios')
+        .select('*')
+        .eq('activo', true)
+        .order('creado_en', { ascending: false })
+        .limit(10);
+
+      const oblig = (anuncios || []).find(a => a.obligatorio_inicio && !localStorage.getItem('woltrol_an_seen_' + CURRENT_USER.auth_id + '_' + a.id));
+      if(oblig){
+        window._anuncioOblActualId = oblig.id;
+        if(id('an-obl-titulo')) id('an-obl-titulo').textContent = oblig.titulo;
+        if(id('an-obl-mensaje')) id('an-obl-mensaje').textContent = oblig.mensaje;
+        openModal('m-anuncio-obligatorio');
+        return;
+      }
+
+      // Aviso de opinión automático al primer inicio del día 10
+      const creadoRaw = CURRENT_USER.creado_en || CURRENT_USER.created_at;
+      if(creadoRaw && CURRENT_USER.rol === 'user'){
+        const diasUso = Math.floor((Date.now() - new Date(creadoRaw).getTime()) / 86400000);
+        const opKey = 'woltrol_op_done_' + CURRENT_USER.auth_id;
+        const opDay10Key = 'woltrol_op_d10_shown_' + CURRENT_USER.auth_id;
+        if(diasUso >= 10 && !localStorage.getItem(opKey) && !localStorage.getItem(opDay10Key)){
+          localStorage.setItem(opDay10Key, '1');
+          if(typeof abrirModalOpinion === 'function') abrirModalOpinion('dia_10');
+        }
+      }
+    } catch(_){}
+  }
+
+  window.aceptarAnuncioObligatorio = function(){
+    if(CURRENT_USER && window._anuncioOblActualId){
+      localStorage.setItem('woltrol_an_seen_' + CURRENT_USER.auth_id + '_' + window._anuncioOblActualId, '1');
+    }
+    const el = id('m-anuncio-obligatorio');
+    if(el){ el.removeAttribute('data-blocked'); el.classList.remove('open'); }
+    if(typeof _syncBodyModalLock === 'function') _syncBodyModalLock();
+  };
+
+  window.abrirNotificacionGrande = function(titulo, sub, cuerpo){
+    if(id('ng-titulo')) id('ng-titulo').textContent = titulo || 'Aviso';
+    if(id('ng-sub')) id('ng-sub').textContent = sub || '';
+    if(id('ng-cuerpo')) id('ng-cuerpo').textContent = cuerpo || '';
+    openModal('m-notif-grande');
+  };
+
+  const _v9OrigRenderAll = window.renderAll;
+  window.renderAll = function(){
+    _v9OrigRenderAll();
+    _aplicarCandadosYTransicionesPro();
+  };
+
+  setTimeout(() => {
+    _verificarAnunciosYDia10();
+    if(typeof Notification !== 'undefined' && Notification.permission === 'default'){
+      Notification.requestPermission().catch(()=>{});
+    }
+  }, 1200);
+
 })();

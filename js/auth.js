@@ -926,23 +926,7 @@ window.procesarRecuperacion = async function(){
 // ── AUTO-ACTUALIZACIÓN DE VERSIÓN SIN CACHÉ TRABADA ──────
 (async function checkWoltrolAppVersion(){
   try {
-    const CLIENT_VER = '9.10';
-    const { data } = await supa.from('admin_config_precios').select('app_version').eq('id', 1).maybeSingle();
-    const serverVer = data && data.app_version ? String(data.app_version) : CLIENT_VER;
-    const savedVer = localStorage.getItem('woltrol_client_ver');
-    if(savedVer && savedVer !== serverVer){
-      localStorage.setItem('woltrol_client_ver', serverVer);
-      if('caches' in window){
-        const ks = await caches.keys();
-        await Promise.all(ks.map(k => caches.delete(k)));
-      }
-      if('serviceWorker' in navigator){
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map(r => r.unregister()));
-      }
-      window.location.reload();
-      return;
-    }
-    localStorage.setItem('woltrol_client_ver', serverVer);
+    const CLIENT_VER = '9.11';
+    localStorage.setItem('woltrol_client_ver', CLIENT_VER);
   } catch(_){}
 })();

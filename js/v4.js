@@ -1978,7 +1978,9 @@
   const _origOnbFinish = window.onbFinish;
   if(typeof _origOnbFinish === 'function'){
     window.onbFinish = async function(){
-      document.querySelectorAll('.onb-sec-chk').forEach(chk => { chk.checked = true; });
+      if(S){
+        S.secciones = { principal:true, servicios:true, extras:true, tdc:true, msi:true, deudas:true, otros:true, divisas:true, ahorro:true };
+      }
       await _origOnbFinish();
       setTimeout(() => window.iniciarTutorialWoltrol(), 300);
     };

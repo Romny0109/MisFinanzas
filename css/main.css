@@ -1472,9 +1472,34 @@ input:-webkit-autofill:focus{
     overscroll-behavior: contain;
     padding-bottom: calc(28px + env(safe-area-inset-bottom, 12px)) !important;
   }
+  .adm-layout {
+    height: 100dvh;
+    overflow: hidden;
+  }
   .adm-main {
+    height: 100dvh;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     touch-action: pan-y !important;
-    padding-bottom: calc(84px + env(safe-area-inset-bottom, 14px)) !important;
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 14px)) !important;
+  }
+  .adm-mob-hdr,
+  .adm-pc-hdr {
+    position: sticky;
+    top: 0;
+    z-index: 90;
+    background: var(--bg2);
+  }
+  .adm-mob-hdr {
+    top: 0;
+    z-index: 95;
+  }
+  .adm-pc-hdr {
+    top: 49px;
+    z-index: 90;
+    margin-bottom: 12px !important;
+    padding: 10px 0 !important;
   }
   .adm-bottom-nav {
     overflow-x: auto !important;

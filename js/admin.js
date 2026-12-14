@@ -76,6 +76,8 @@
       p.classList.toggle('on', act);
     });
     if(id('adm-pc-title')) id('adm-pc-title').textContent = TAB_TITLES[tab] || 'Administración';
+    const mainEl = document.querySelector('.adm-main');
+    if(mainEl) mainEl.scrollTop = 0;
   };
 
   async function admCargarTodo(){

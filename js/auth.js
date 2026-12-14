@@ -926,7 +926,7 @@ window.procesarRecuperacion = async function(){
 // ── AUTO-ACTUALIZACIÓN DE VERSIÓN SIN CACHÉ TRABADA ──────
 (async function checkWoltrolAppVersion(){
   try {
-    const CLIENT_VER = '9.12';
+    const CLIENT_VER = '9.13';
     localStorage.setItem('woltrol_client_ver', CLIENT_VER);
   } catch(_){}
 })();

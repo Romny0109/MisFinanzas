@@ -1502,15 +1502,20 @@ input:-webkit-autofill:focus{
     padding: 10px 0 !important;
   }
   .adm-bottom-nav {
-    overflow-x: auto !important;
+    display: flex !important;
+    align-items: center !important;
     justify-content: flex-start !important;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
+    overflow: hidden !important;
     padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 14px)) !important;
     min-height: 62px;
   }
-  .adm-bottom-nav::-webkit-scrollbar { display: none; }
-  .adm-bottom-nav .mbn-item {
+  .adm-bottom-nav .mbn-home {
+    flex: 0 0 auto !important;
+    min-width: 68px !important;
+    min-height: 44px;
+    padding: 6px 10px !important;
+  }
+  .adm-bottom-nav .mbn-scroll .mbn-item {
     flex: 0 0 auto !important;
     min-width: 68px !important;
     min-height: 44px;

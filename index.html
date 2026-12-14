@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="img/woltrol-wolf.png">
 <link rel="apple-touch-icon" sizes="180x180" href="img/woltrol-apple-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/main.css?v=9.12">
+<link rel="stylesheet" href="css/main.css?v=9.13">
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 
@@ -1309,40 +1309,43 @@
       </div>
     </main>
 
-    <!-- BARRA INFERIOR MÓVIL ADMIN -->
+    <!-- BARRA INFERIOR MÓVIL ADMIN (Dashboard estático + Carrusel de secciones igual que en usuario) -->
     <nav class="adm-bottom-nav" aria-label="Navegación admin móvil">
-      <button type="button" class="mbn-item adm-ntab on" data-atab="resumen" onclick="switchAdminTab('resumen')">
+      <button type="button" class="mbn-item mbn-home adm-ntab on" data-atab="resumen" onclick="switchAdminTab('resumen')">
         <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
         <span>Dashboard</span>
       </button>
-      <button type="button" class="mbn-item adm-ntab" data-atab="finanzas" onclick="switchAdminTab('finanzas')">
-        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-        <span>Gastos</span>
-      </button>
-      <button type="button" class="mbn-item adm-ntab" data-atab="usuarios" onclick="switchAdminTab('usuarios')">
-        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-        <span>Usuarios</span>
-      </button>
-      <button type="button" class="mbn-item adm-ntab" data-atab="equipo" onclick="switchAdminTab('equipo')">
-        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        <span>Equipo</span>
-      </button>
-      <button type="button" class="mbn-item adm-ntab" data-atab="precios" onclick="switchAdminTab('precios')">
-        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-        <span>Promos</span>
-      </button>
-      <button type="button" class="mbn-item adm-ntab" data-atab="anuncios" onclick="switchAdminTab('anuncios')">
-        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        <span>Anuncios</span>
-      </button>
-      <button type="button" class="mbn-item adm-ntab" data-atab="opiniones" onclick="switchAdminTab('opiniones')">
-        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-        <span>Opiniones</span>
-      </button>
-      <button type="button" class="mbn-item adm-ntab" data-atab="soporte" onclick="switchAdminTab('soporte')">
-        <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        <span>Soporte</span>
-      </button>
+      <div class="mbn-divider"></div>
+      <div class="mbn-scroll">
+        <button type="button" class="mbn-item adm-ntab" data-atab="finanzas" onclick="switchAdminTab('finanzas')">
+          <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          <span>Gastos</span>
+        </button>
+        <button type="button" class="mbn-item adm-ntab" data-atab="usuarios" onclick="switchAdminTab('usuarios')">
+          <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          <span>Usuarios</span>
+        </button>
+        <button type="button" class="mbn-item adm-ntab" data-atab="equipo" onclick="switchAdminTab('equipo')">
+          <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Equipo</span>
+        </button>
+        <button type="button" class="mbn-item adm-ntab" data-atab="precios" onclick="switchAdminTab('precios')">
+          <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+          <span>Promos</span>
+        </button>
+        <button type="button" class="mbn-item adm-ntab" data-atab="anuncios" onclick="switchAdminTab('anuncios')">
+          <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>Anuncios</span>
+        </button>
+        <button type="button" class="mbn-item adm-ntab" data-atab="opiniones" onclick="switchAdminTab('opiniones')">
+          <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span>Opiniones</span>
+        </button>
+        <button type="button" class="mbn-item adm-ntab" data-atab="soporte" onclick="switchAdminTab('soporte')">
+          <svg class="mbn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Soporte</span>
+        </button>
+      </div>
     </nav>
   </div>
 </div>
@@ -2557,10 +2560,10 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="js/main.js?v=9.12"></script>
-<script src="js/auth.js?v=9.12"></script>
-<script src="js/v4.js?v=9.12"></script>
-<script src="js/admin.js?v=9.12"></script>
+<script src="js/main.js?v=9.13"></script>
+<script src="js/auth.js?v=9.13"></script>
+<script src="js/v4.js?v=9.13"></script>
+<script src="js/admin.js?v=9.13"></script>
 
 <script>
 if ('serviceWorker' in navigator) {
